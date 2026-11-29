@@ -1,8 +1,8 @@
 import type { CapacitorConfig } from '@capacitor/cli';
 
 const config: CapacitorConfig = {
-  appId: 'com.yourname.yourapp',
-  appName: 'Your App Name',
+  appId: 'com.sebnoel.birthdaybook',
+  appName: 'Birthday Book',
   webDir: 'dist'
 };
 
