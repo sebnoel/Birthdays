@@ -4,7 +4,7 @@
   "description": "A first-draft birthday list app built with Vite, TypeScript, and Capacitor.",
   "main": "index.js",
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1"
+    "test": "echo \"Error: no test specified\" && exit 1",
     "build": "echo 'No build step needed'"
   },
   "repository": {
