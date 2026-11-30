@@ -1,20 +1,32 @@
 {
   "name": "birthdays",
-  "private": true,
-  "version": "0.0.0",
-  "type": "module",
+  "version": "1.0.0",
+  "description": "A first-draft birthday list app built with Vite, TypeScript, and Capacitor.",
+  "main": "index.js",
   "scripts": {
-    "dev": "vite",
-    "build": "tsc && vite build",
-    "preview": "vite preview"
+    "test": "echo \"Error: no test specified\" && exit 1"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/sebnoel/Birthdays.git"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "commonjs",
+  "bugs": {
+    "url": "https://github.com/sebnoel/Birthdays/issues"
+  },
+  "homepage": "https://github.com/sebnoel/Birthdays#readme",
+  "dependencies": {
+    "@capacitor/app": "^8.1.2",
+    "@capacitor/cli": "^8.6.3",
+    "@capacitor/core": "^8.6.3",
+    "@capacitor/ios": "^8.6.3",
+    "@capacitor/local-notifications": "^8.3.1",
+    "@capacitor/share": "^8.0.3"
   },
   "devDependencies": {
-    "@capacitor/cli": "^8.6.3",
-    "typescript": "~7.0.2",
-    "vite": "^8.4.0"
-  },
-  "dependencies": {
-    "@capacitor/core": "^8.6.3",
-    "@capacitor/ios": "^8.6.3"
+    "typescript": "^7.0.2"
   }
 }

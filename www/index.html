@@ -1,0 +1,339 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>Birthdays</title>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <style>
+    :root { --bg: #f8f9fa; --card: #ffffff; --primary: #2563eb; --text: #111827; --muted: #6b7280; --widget-bg: #FEF9C3; }
+    * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, sans-serif; }
+    body { margin: 0; padding: env(safe-area-inset-top) 16px 90px; background: var(--bg); color: var(--text); }
+    h1 { font-size: 24px; margin: 16px 0; }
+    .card { background: var(--card); border-radius: 14px; padding: 14px; margin-bottom: 14px; box-shadow: 0 1px 3px rgba(0,0,0,0.06); }
+    
+    /* Widget Preview matching your screenshot */
+    .widget-preview { background: var(--widget-bg); border-radius: 22px; padding: 14px 18px; margin-bottom: 18px; box-shadow: 0 4px 12px rgba(0,0,0,0.08); }
+    .w-row { display: grid; grid-template-columns: 1.2fr 1.2fr 0.8fr; padding: 7px 0; font-size: 15px; }
+    .w-past { color: #666; font-style: italic; }
+    .w-next { font-weight: 700; border-top: 1.5px solid #2563eb; border-bottom: 1.5px solid #2563eb; }
+    .w-maj { text-align: right; font-size: 11px; color: #666; margin-top: 6px; }
+
+    /* Form & Controls */
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 8px; }
+    .grid-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; margin-bottom: 8px; }
+    input, select, button { width: 100%; padding: 10px; border-radius: 10px; border: 1px solid #d1d5db; font-size: 15px; }
+    button { background: var(--primary); color: white; border: none; font-weight: 600; cursor: pointer; }
+    button.secondary { background: #e5e7eb; color: var(--text); }
+    
+    /* List Items */
+    .tabs { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 8px; margin-bottom: 8px; }
+    .tab { padding: 6px 14px; border-radius: 20px; background: #e5e7eb; font-size: 13px; white-space: nowrap; cursor: pointer; }
+    .tab.active { background: var(--primary); color: white; }
+    .bday-item { display: flex; align-items: center; justify-content: space-between; padding: 10px 0; border-bottom: 1px solid #f3f4f6; }
+    .bday-left { display: flex; align-items: center; gap: 10px; }
+    .bday-left input[type="checkbox"] { width: 18px; height: 18px; }
+  </style>
+</head>
+<body>
+  <h1>Anniversaires</h1>
+
+  <!-- Live preview of your iOS Widget -->
+  <div class="widget-preview" id="widgetPreview">Chargement du widget...</div>
+
+  <!-- Notification Time Setting -->
+  <div class="card">
+    <div style="display:flex; justify-content:space-between; align-items:center; gap:10px;">
+      <span style="font-size:14px; font-weight:600;">Rappel la veille à :</span>
+      <input type="time" id="notifTime" value="09:00" style="width:120px;" onchange="saveNotifTime()" />
+    </div>
+  </div>
+
+  <!-- Add Birthday Form -->
+  <div class="card">
+    <div class="grid-2">
+      <input id="firstName" placeholder="Prénom *" />
+      <input id="lastName" placeholder="Nom" />
+    </div>
+    <div class="grid-3">
+      <input id="birthDay" type="number" min="1" max="31" placeholder="Jour (1-31) *" />
+      <input id="birthMonth" type="number" min="1" max="12" placeholder="Mois (1-12) *" />
+      <input id="birthYear" type="number" min="1900" max="2026" placeholder="Année" />
+    </div>
+    <div class="grid-2">
+      <input id="groupName" placeholder="Groupe (ex: Famille)" value="Famille" />
+      <button onclick="addBirthday()">Ajouter</button>
+    </div>
+  </div>
+
+  <!-- Group Tabs & Share Actions -->
+  <div class="tabs" id="groupTabs"></div>
+  <div class="grid-2" style="margin-bottom:12px;">
+    <button class="secondary" onclick="shareSelected()">Partager sélection</button>
+    <button class="secondary" onclick="shareCurrentGroup()">Partager le groupe</button>
+  </div>
+
+  <!-- Birthday List -->
+  <div class="card" id="birthdayList"></div>
+
+  <script>
+    const SUPABASE_URL = "https://fjxtckuxjvzrucuizdav.supabase.co";
+    const SUPABASE_KEY = "sb_publishable_x4uBjmyO8UIL9xZt6StCRQ_QmZXx_tg";
+    const db = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+
+    let allBirthdays = [];
+    let currentGroup = "Tous";
+    let selectedIds = new Set();
+
+    async function init() {
+      const savedTime = localStorage.getItem("notifTime");
+      if (savedTime) document.getElementById("notifTime").value = savedTime;
+
+      const { data: { session } } = await db.auth.getSession();
+      if (!session) await db.auth.signInAnonymously();
+
+      await loadBirthdays();
+    }
+
+    async function loadBirthdays() {
+      const { data, error } = await db.from("birthdays").select("*");
+      if (error) return alert(error.message);
+      allBirthdays = data || [];
+      renderUI();
+      updateWidgetAndNotifications();
+    }
+
+    async function addBirthday() {
+      const first_name = document.getElementById("firstName").value.trim();
+      const last_name = document.getElementById("lastName").value.trim();
+      const birth_day = parseInt(document.getElementById("birthDay").value, 10);
+      const birth_month = parseInt(document.getElementById("birthMonth").value, 10);
+      const yearVal = document.getElementById("birthYear").value;
+      const birth_year = yearVal ? parseInt(yearVal, 10) : null;
+      const group_name = document.getElementById("groupName").value.trim() || "Général";
+
+      if (!first_name || !birth_day || !birth_month) {
+        return alert("Prénom, jour et mois obligatoires");
+      }
+
+      const { data: { user } } = await db.auth.getUser();
+      const { error } = await db.from("birthdays").insert([{
+        user_id: user.id, first_name, last_name, birth_day, birth_month, birth_year, group_name
+      }]);
+
+      if (error) return alert(error.message);
+      document.getElementById("firstName").value = "";
+      document.getElementById("lastName").value = "";
+      document.getElementById("birthDay").value = "";
+      document.getElementById("birthMonth").value = "";
+      document.getElementById("birthYear").value = "";
+      await loadBirthdays();
+    }
+
+    async function deleteBirthday(id) {
+      await db.from("birthdays").delete().eq("id", id);
+      selectedIds.delete(id);
+      await loadBirthdays();
+    }
+
+    function toggleSelect(id) {
+      if (selectedIds.has(id)) selectedIds.delete(id);
+      else selectedIds.add(id);
+    }
+
+    function renderUI() {
+      const groups = ["Tous", ...new Set(allBirthdays.map(b => b.group_name || "Général"))];
+      document.getElementById("groupTabs").innerHTML = groups.map(g =>
+        `<div class="tab ${g === currentGroup ? 'active' : ''}" onclick="currentGroup='${g}'; renderUI();">${g}</div>`
+      ).join("");
+
+      const filtered = currentGroup === "Tous"
+        ? allBirthdays
+        : allBirthdays.filter(b => (b.group_name || "Général") === currentGroup);
+
+      document.getElementById("birthdayList").innerHTML = filtered.map(b => `
+        <div class="bday-item">
+          <div class="bday-left">
+            <input type="checkbox" ${selectedIds.has(b.id) ? "checked" : ""} onchange="toggleSelect('${b.id}')" />
+            <div>
+              <strong>${b.first_name} ${b.last_name || ""}</strong><br/>
+              <small style="color:#6b7280">${b.birth_day}/${b.birth_month}${b.birth_year ? "/" + b.birth_year : ""} • ${b.group_name}</small>
+            </div>
+          </div>
+          <button class="secondary" style="width:auto; padding:6px 10px;" onclick="deleteBirthday('${b.id}')">✕</button>
+        </div>
+      `).join("") || "<p style='color:#6b7280;text-align:center'>Aucun anniversaire</p>";
+    }
+
+    function buildWidgetRows() {
+      if (!allBirthdays.length) return [];
+      const now = new Date();
+      const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+      const fmtDate = new Intl.DateTimeFormat("fr-FR", { day: "numeric", month: "long" });
+
+      const enriched = allBirthdays.map(b => {
+        let nextDate = new Date(today.getFullYear(), b.birth_month - 1, b.birth_day);
+        if (nextDate < today) nextDate.setFullYear(today.getFullYear() + 1);
+        const diffDays = Math.round((nextDate - today) / 86400000);
+        const turningAge = b.birth_year ? (nextDate.getFullYear() - b.birth_year) : null;
+
+        let lastDate = new Date(today.getFullYear(), b.birth_month - 1, b.birth_day);
+        if (lastDate >= today) lastDate.setFullYear(today.getFullYear() - 1);
+        const daysSinceLast = Math.round((today - lastDate) / 86400000);
+        const pastAge = b.birth_year ? (lastDate.getFullYear() - b.birth_year) : null;
+
+        let label = fmtDate.format(nextDate);
+        if (diffDays === 0) label = "Aujourd'hui !";
+        else if (diffDays === 1) label = "Demain !";
+
+        return {
+          name: b.first_name,
+          diffDays,
+          daysSinceLast,
+          nextLabel: label,
+          nextAgeText: turningAge ? `${turningAge} ans` : "",
+          pastLabel: fmtDate.format(lastDate),
+          pastAgeText: pastAge ? `${pastAge} ans` : "",
+          nextDate
+        };
+      });
+
+      const mostRecentPast = [...enriched].sort((a, b) => a.daysSinceLast - b.daysSinceLast)[0];
+      const upcoming = [...enriched].sort((a, b) => a.diffDays - b.diffDays);
+
+      const rows = [];
+      if (mostRecentPast) {
+        rows.push({ type: "past", name: mostRecentPast.name, date: mostRecentPast.pastLabel, age: mostRecentPast.pastAgeText });
+      }
+      if (upcoming[0]) {
+        rows.push({ type: "next", name: upcoming[0].name, date: upcoming[0].nextLabel, age: upcoming[0].nextAgeText });
+      }
+      if (upcoming[1]) {
+        rows.push({ type: "future", name: upcoming[1].name, date: upcoming[1].nextLabel, age: upcoming[1].nextAgeText });
+      }
+      return rows;
+    }
+
+    function renderWidgetPreview(rows) {
+      const el = document.getElementById("widgetPreview");
+      if (!rows.length) {
+        el.innerHTML = "<div style='text-align:center;color:#666'>Ajoutez un anniversaire pour voir l'aperçu</div>";
+        return;
+      }
+      const timeStr = new Date().toTimeString().slice(0, 8);
+      el.innerHTML = rows.map(r => `
+        <div class="w-row w-${r.type}">
+          <span>${r.name}</span>
+          <span style="text-align:center">${r.date}</span>
+          <span style="text-align:right">${r.age}</span>
+        </div>
+      `).join("") + `<div class="w-maj">Maj : ${timeStr}</div>`;
+    }
+
+    async function updateWidgetAndNotifications() {
+      const rows = buildWidgetRows();
+      renderWidgetPreview(rows);
+
+      // 1. Send widget data to native iOS Widget via custom Capacitor plugin (when running on iOS)
+      if (window.Capacitor?.Plugins?.WidgetBridge) {
+        await window.Capacitor.Plugins.WidgetBridge.saveWidgetData({
+          json: JSON.stringify({ rows, updatedAt: new Date().toTimeString().slice(0, 8) })
+        });
+      }
+
+      // 2. Schedule local notifications for the day before each birthday
+      const Notifs = window.Capacitor?.Plugins?.LocalNotifications;
+      if (!Notifs) return;
+
+      const perm = await Notifs.requestPermissions();
+      if (perm.display !== "granted") return;
+
+      const pending = await Notifs.getPending();
+      if (pending.notifications.length) {
+        await Notifs.cancel({ notifications: pending.notifications });
+      }
+
+      const [hour, minute] = document.getElementById("notifTime").value.split(":").map(Number);
+      const now = new Date();
+      const scheduleList = [];
+
+      allBirthdays.forEach((b, idx) => {
+        let bday = new Date(now.getFullYear(), b.birth_month - 1, b.birth_day);
+        if (bday <= now) bday.setFullYear(now.getFullYear() + 1);
+
+        const remindDate = new Date(bday);
+        remindDate.setDate(remindDate.getDate() - 1);
+        remindDate.setHours(hour, minute, 0, 0);
+
+        if (remindDate > now) {
+          const age = b.birth_year ? ` (${bday.getFullYear() - b.birth_year} ans)` : "";
+          scheduleList.push({
+            id: idx + 1,
+            title: "Anniversaire demain !",
+            body: `${b.first_name}${age} fête son anniversaire demain.`,
+            schedule: { at: remindDate }
+          });
+        }
+      });
+
+      if (scheduleList.length) await Notifs.schedule({ notifications: scheduleList });
+    }
+
+    function saveNotifTime() {
+      localStorage.setItem("notifTime", document.getElementById("notifTime").value);
+      updateWidgetAndNotifications();
+    }
+
+    async function shareBatch(items) {
+      if (!items.length) return alert("Rien à partager");
+      const cleanPayload = items.map(({ first_name, last_name, birth_day, birth_month, birth_year, group_name }) => ({
+        first_name, last_name, birth_day, birth_month, birth_year, group_name
+      }));
+
+      const { data, error } = await db.from("shared_batches").insert([{ payload: cleanPayload }]).select().single();
+      if (error) return alert(error.message);
+
+      const shareUrl = `birthdaysapp://import?id=${data.id}`;
+      if (window.Capacitor?.Plugins?.Share) {
+        await window.Capacitor.Plugins.Share.share({
+          title: "Liste d'anniversaires",
+          text: `Voici ${cleanPayload.length} anniversaire(s) à importer dans l'app Birthdays :`,
+          url: shareUrl
+        });
+      } else {
+        prompt("Copiez ce lien de partage :", shareUrl);
+      }
+    }
+
+    function shareSelected() {
+      shareBatch(allBirthdays.filter(b => selectedIds.has(b.id)));
+    }
+
+    function shareCurrentGroup() {
+      const list = currentGroup === "Tous"
+        ? allBirthdays
+        : allBirthdays.filter(b => (b.group_name || "Général") === currentGroup);
+      shareBatch(list);
+    }
+
+    // Listen for incoming share links (birthdaysapp://import?id=...)
+    window.Capacitor?.Plugins?.App?.addListener("appUrlOpen", async ({ url }) => {
+      const parsed = new URL(url);
+      const batchId = parsed.searchParams.get("id");
+      if (!batchId) return;
+
+      const { data, error } = await db.from("shared_batches").select("payload").eq("id", batchId).single();
+      if (error || !data) return alert("Lien invalide ou expiré");
+
+      if (confirm(`Importer ${data.payload.length} anniversaire(s) ?`)) {
+        const { data: { user } } = await db.auth.getUser();
+        const rows = data.payload.map(item => ({ ...item, user_id: user.id }));
+        await db.from("birthdays").insert(rows);
+        await loadBirthdays();
+      }
+    });
+
+    init();
+  </script>
+</body>
+</html>
