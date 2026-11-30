@@ -44,6 +44,38 @@
 
   <!-- Notification Time Setting -->
   <div class="card">
+    <div style="display:flex; justify-content:space-between; align-items:center; gap:10px;">
+      <span style="font-size:14px; font-weight:600;">Rappel la veille à :</span>
+      <input type="time" id="notifTime" value="09:00" style="width:120px;" onchange="saveNotifTime()" />
+    </div>
+  </div>
+
+  <!-- Add Birthday Form -->
+  <div class="card">
+    <div class="grid-2">
+      <input id="firstName" placeholder="Prénom *" />
+      <input id="lastName" placeholder="Nom" />
+    </div>
+    <div class="grid-3">
+      <input id="birthDay" type="number" min="1" max="31" placeholder="Jour (1-31) *" />
+      <input id="birthMonth" type="number" min="1" max="12" placeholder="Mois (1-12) *" />
+      <input id="birthYear" type="number" min="1900" max="2026" placeholder="Année" />
+    </div>
+    <div class="grid-2">
+      <input id="groupName" placeholder="Groupe (ex: Famille)" value="Famille" />
+      <button onclick="addBirthday()">Ajouter</button>
+    </div>
+  </div>
+
+  <!-- Group Tabs & Share Actions -->
+  <div class="tabs" id="groupTabs"></div>
+  <div class="grid-2" style="margin-bottom:12px;">
+    <button class="secondary" onclick="shareSelected()">Partager sélection</button>
+    <button class="secondary" onclick="shareCurrentGroup()">Partager le groupe</button>
+  </div>
+
+  <!-- Birthday List -->
+    <div class="card">
     <h3 style="margin-top:0">Importer des anniversaires</h3>
     <p style="font-size:12px; color:#6b7280; margin-top:-8px">
       Colonnes reconnues : <strong>Prénom</strong>, <strong>Nom</strong>, <strong>Date</strong>, <strong>Groupe</strong><br/>
