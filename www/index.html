@@ -37,7 +37,6 @@
       padding: calc(env(safe-area-inset-top) + 12px) 16px calc(env(safe-area-inset-bottom) + 84px);
     }
 
-    /* Header */
     .header {
       display: flex;
       justify-content: space-between;
@@ -50,23 +49,7 @@
       letter-spacing: -0.5px;
       margin: 0;
     }
-    .icon-btn {
-      width: 36px;
-      height: 36px;
-      border-radius: 50%;
-      background: var(--primary);
-      color: #fff;
-      border: none;
-      font-size: 22px;
-      line-height: 1;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      cursor: pointer;
-      padding: 0;
-    }
 
-    /* Cards & Sections */
     .section-title {
       font-size: 13px;
       font-weight: 600;
@@ -84,7 +67,6 @@
       width: 100%;
     }
 
-    /* Widget Preview */
     .widget-preview {
       background: var(--widget-bg);
       border-radius: 16px;
@@ -109,9 +91,7 @@
       margin: 0 6px;
     }
     .w-past { color: #6b7280; font-style: italic; font-size: 13px; }
-    .w-next {
-      font-weight: 700;
-    }
+    .w-next { font-weight: 700; }
     .w-today {
       font-weight: 800;
       background: #fde047;
@@ -122,7 +102,6 @@
       padding: 4px 6px;
     }
 
-    /* Form Controls */
     input, select, button {
       width: 100%;
       max-width: 100%;
@@ -147,7 +126,6 @@
     .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 10px; }
     .grid-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; margin-bottom: 10px; }
 
-    /* Setting Row */
     .setting-row {
       display: flex;
       justify-content: space-between;
@@ -157,7 +135,6 @@
     .setting-row select { width: auto; flex: 1; }
     .setting-row input[type="time"] { width: 110px; text-align: center; }
 
-    /* Tabs */
     .tabs-bar {
       display: flex;
       align-items: center;
@@ -188,7 +165,6 @@
       color: #fff;
     }
 
-    /* Birthday List */
     .bday-item {
       display: flex;
       align-items: center;
@@ -212,9 +188,19 @@
       flex-shrink: 0;
       accent-color: var(--primary);
     }
+    .bday-click-zone {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex: 1;
+      min-width: 0;
+      cursor: pointer;
+    }
     .bday-info {
       min-width: 0;
       overflow: hidden;
+      flex: 1;
     }
     .bday-name {
       font-weight: 600;
@@ -236,6 +222,7 @@
       background: #eef6ff;
       color: var(--primary);
       white-space: nowrap;
+      flex-shrink: 0;
     }
     .badge.today { background: #dcfce7; color: #15803d; }
     .del-btn {
@@ -249,7 +236,23 @@
       flex-shrink: 0;
     }
 
-    /* Floating Share Pill when items selected */
+    .group-chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-bottom: 10px;
+    }
+    .group-chip {
+      padding: 5px 11px;
+      border-radius: 14px;
+      background: #f2f2f7;
+      border: 1px solid var(--border);
+      font-size: 12px;
+      font-weight: 500;
+      color: var(--text);
+      cursor: pointer;
+    }
+
     .floating-bar {
       position: fixed;
       left: 16px;
@@ -271,7 +274,6 @@
       font-size: 13px;
     }
 
-    /* Bottom Tab Bar */
     .bottom-nav {
       position: fixed;
       left: 0;
@@ -304,7 +306,6 @@
     .nav-btn.active { color: var(--primary); }
     .nav-icon { font-size: 20px; line-height: 1; }
 
-    /* Modal Sheet for Adding */
     .modal-backdrop {
       position: fixed;
       inset: 0;
@@ -330,7 +331,6 @@
 </head>
 <body>
 
-  <!-- ÉCRAN 1 : ANNIVERSAIRES -->
   <div id="view-home">
     <div class="header">
       <h1>Anniversaires</h1>
@@ -346,7 +346,6 @@
     <div class="card" id="birthdayList"></div>
   </div>
 
-  <!-- ÉCRAN 2 : RÉGLAGES & IMPORT/EXPORT -->
   <div id="view-settings" style="display:none;">
     <div class="header">
       <h1>Réglages</h1>
@@ -406,7 +405,6 @@
     </div>
   </div>
 
-  <!-- BARRE FLOTTANTE DE SÉLECTION -->
   <div class="floating-bar" id="selectionBar">
     <span id="selectionCount" style="font-size:14px; font-weight:500;">0 sélectionné(s)</span>
     <div style="display:flex; gap:8px;">
@@ -415,13 +413,13 @@
     </div>
   </div>
 
-  <!-- MODALE D'AJOUT RAPIDE -->
   <div class="modal-backdrop" id="addModal" onclick="if(event.target===this) closeAddModal()">
     <div class="modal-sheet">
       <div class="modal-header">
-        <h2>Nouvel anniversaire</h2>
+        <h2 id="modalTitle">Nouvel anniversaire</h2>
         <button class="secondary" style="width:auto; padding:6px 12px;" onclick="closeAddModal()">Fermer</button>
       </div>
+      <input type="hidden" id="editId" value="" />
       <div class="grid-2">
         <input id="firstName" placeholder="Prénom *" />
         <input id="lastName" placeholder="Nom" />
@@ -431,14 +429,17 @@
         <input id="birthMonth" type="number" min="1" max="12" placeholder="Mois *" />
         <input id="birthYear" type="number" min="1900" max="2026" placeholder="Année" />
       </div>
+      <div id="groupSuggestions" class="group-chips"></div>
       <div class="grid-2" style="margin-bottom:0;">
-        <input id="groupName" placeholder="Groupe" value="Famille" />
-        <button onclick="addBirthday()">Enregistrer</button>
+        <div>
+          <input id="groupName" list="groupOptions" placeholder="Groupe (libre ou existant)" value="Famille" />
+          <datalist id="groupOptions"></datalist>
+        </div>
+        <button onclick="saveBirthday()">Enregistrer</button>
       </div>
     </div>
   </div>
 
-  <!-- BARRE DE NAVIGATION BASSE -->
   <nav class="bottom-nav">
     <button class="nav-btn active" id="nav-home" onclick="switchTab('home')">
       <span class="nav-icon">🎂</span>
@@ -468,9 +469,53 @@
       updateSelectionBar();
     }
 
+    function populateGroupSuggestions() {
+      const existingGroups = [...new Set(allBirthdays.map(b => b.group_name || "Général"))].sort();
+      document.getElementById("groupOptions").innerHTML = existingGroups
+        .map(g => `<option value="${g.replace(/"/g, "&quot;")}"></option>`)
+        .join("");
+
+      const container = document.getElementById("groupSuggestions");
+      container.innerHTML = "";
+      existingGroups.forEach(g => {
+        const chip = document.createElement("span");
+        chip.className = "group-chip";
+        chip.textContent = g;
+        chip.onclick = () => {
+          document.getElementById("groupName").value = g;
+        };
+        container.appendChild(chip);
+      });
+    }
+
     function openAddModal() {
+      document.getElementById("modalTitle").textContent = "Nouvel anniversaire";
+      document.getElementById("editId").value = "";
+      document.getElementById("firstName").value = "";
+      document.getElementById("lastName").value = "";
+      document.getElementById("birthDay").value = "";
+      document.getElementById("birthMonth").value = "";
+      document.getElementById("birthYear").value = "";
+      document.getElementById("groupName").value = currentGroup !== "Tous" ? currentGroup : "Famille";
+      populateGroupSuggestions();
       document.getElementById("addModal").style.display = "flex";
     }
+
+    function openEditModal(id) {
+      const item = allBirthdays.find(b => String(b.id) === String(id));
+      if (!item) return;
+      document.getElementById("modalTitle").textContent = "Modifier l’anniversaire";
+      document.getElementById("editId").value = item.id;
+      document.getElementById("firstName").value = item.first_name || "";
+      document.getElementById("lastName").value = item.last_name || "";
+      document.getElementById("birthDay").value = item.birth_day || "";
+      document.getElementById("birthMonth").value = item.birth_month || "";
+      document.getElementById("birthYear").value = item.birth_year || "";
+      document.getElementById("groupName").value = item.group_name || "Général";
+      populateGroupSuggestions();
+      document.getElementById("addModal").style.display = "flex";
+    }
+
     function closeAddModal() {
       document.getElementById("addModal").style.display = "none";
     }
@@ -499,7 +544,8 @@
       updateWidgetAndNotifications();
     }
 
-    async function addBirthday() {
+    async function saveBirthday() {
+      const editId = document.getElementById("editId").value;
       const first_name = document.getElementById("firstName").value.trim();
       const last_name = document.getElementById("lastName").value.trim();
       const birth_day = parseInt(document.getElementById("birthDay").value, 10);
@@ -512,17 +558,20 @@
         return alert("Prénom, jour et mois obligatoires.");
       }
 
-      const { data: { user } } = await db.auth.getUser();
-      const { error } = await db.from("birthdays").insert([{
-        user_id: user.id, first_name, last_name, birth_day, birth_month, birth_year, group_name
-      }]);
+      if (editId) {
+        const { error } = await db
+          .from("birthdays")
+          .update({ first_name, last_name, birth_day, birth_month, birth_year, group_name })
+          .eq("id", editId);
+        if (error) return alert(error.message);
+      } else {
+        const { data: { user } } = await db.auth.getUser();
+        const { error } = await db.from("birthdays").insert([{
+          user_id: user.id, first_name, last_name, birth_day, birth_month, birth_year, group_name
+        }]);
+        if (error) return alert(error.message);
+      }
 
-      if (error) return alert(error.message);
-      document.getElementById("firstName").value = "";
-      document.getElementById("lastName").value = "";
-      document.getElementById("birthDay").value = "";
-      document.getElementById("birthMonth").value = "";
-      document.getElementById("birthYear").value = "";
       closeAddModal();
       await loadBirthdays();
     }
@@ -570,35 +619,79 @@
       const groups = ["Tous", ...new Set(allBirthdays.map(b => b.group_name || "Général"))];
       if (!groups.includes(currentGroup)) currentGroup = "Tous";
 
-      document.getElementById("groupTabs").innerHTML = groups.map(g =>
-        `<div class="tab ${g === currentGroup ? 'active' : ''}" onclick="currentGroup='${g}'; renderUI();">${g}</div>`
-      ).join("");
+      const tabsEl = document.getElementById("groupTabs");
+      tabsEl.innerHTML = "";
+      groups.forEach(g => {
+        const tab = document.createElement("div");
+        tab.className = `tab ${g === currentGroup ? "active" : ""}`;
+        tab.textContent = g;
+        tab.onclick = () => {
+          currentGroup = g;
+          renderUI();
+        };
+        tabsEl.appendChild(tab);
+      });
 
       const filtered = (currentGroup === "Tous"
         ? [...allBirthdays]
         : allBirthdays.filter(b => (b.group_name || "Général") === currentGroup)
       ).sort((a, b) => getDaysUntil(a.birth_day, a.birth_month) - getDaysUntil(b.birth_day, b.birth_month));
 
-      document.getElementById("birthdayList").innerHTML = filtered.map(b => {
+      const listEl = document.getElementById("birthdayList");
+      listEl.innerHTML = "";
+
+      if (!filtered.length) {
+        listEl.innerHTML = "<p style='color:var(--muted);text-align:center;margin:12px 0;'>Aucun anniversaire</p>";
+        return;
+      }
+
+      filtered.forEach(b => {
         const diff = getDaysUntil(b.birth_day, b.birth_month);
         const badgeText = diff === 0 ? "Aujourd'hui" : diff === 1 ? "Demain" : `J-${diff}`;
         const badgeClass = diff === 0 ? "badge today" : "badge";
         const dateStr = `${String(b.birth_day).padStart(2, "0")}/${String(b.birth_month).padStart(2, "0")}${b.birth_year ? "/" + b.birth_year : ""}`;
 
-        return `
-          <div class="bday-item">
-            <div class="bday-left">
-              <input type="checkbox" ${selectedIds.has(b.id) ? "checked" : ""} onchange="toggleSelect('${b.id}')" />
-              <div class="bday-info" onclick="openEditModal('${b.id}')">
-                <div class="bday-name">${b.first_name} ${b.last_name || ""}</div>
-                <div class="bday-meta">${dateStr} • ${b.group_name || "Général"}</div>
-              </div>
-            </div>
-            <span class="${badgeClass}">${badgeText}</span>
-            <button class="del-btn" onclick="deleteBirthday('${b.id}')" aria-label="Supprimer">✕</button>
-          </div>
+        const row = document.createElement("div");
+        row.className = "bday-item";
+
+        const left = document.createElement("div");
+        left.className = "bday-left";
+
+        const checkbox = document.createElement("input");
+        checkbox.type = "checkbox";
+        checkbox.checked = selectedIds.has(b.id);
+        checkbox.onchange = () => toggleSelect(b.id);
+
+        const clickZone = document.createElement("div");
+        clickZone.className = "bday-click-zone";
+        clickZone.onclick = () => openEditModal(b.id);
+
+        const info = document.createElement("div");
+        info.className = "bday-info";
+        info.innerHTML = `
+          <div class="bday-name">${b.first_name} ${b.last_name || ""}</div>
+          <div class="bday-meta">${dateStr} • ${b.group_name || "Général"}</div>
         `;
-      }).join("") || "<p style='color:var(--muted);text-align:center;margin:12px 0;'>Aucun anniversaire</p>";
+
+        const badge = document.createElement("span");
+        badge.className = badgeClass;
+        badge.textContent = badgeText;
+
+        clickZone.appendChild(info);
+        clickZone.appendChild(badge);
+        left.appendChild(checkbox);
+        left.appendChild(clickZone);
+
+        const delBtn = document.createElement("button");
+        delBtn.className = "del-btn";
+        delBtn.textContent = "✕";
+        delBtn.setAttribute("aria-label", "Supprimer");
+        delBtn.onclick = () => deleteBirthday(b.id);
+
+        row.appendChild(left);
+        row.appendChild(delBtn);
+        listEl.appendChild(row);
+      });
     }
 
     function saveWidgetSettings() {
@@ -675,7 +768,7 @@
     function renderWidgetPreview(rows) {
       const el = document.getElementById("widgetPreview");
       if (!rows.length) {
-        el.innerHTML = "<div style='text-align:center;color:#6b7280;font-size:14px;'>Appuyez sur + pour ajouter un anniversaire</div>";
+        el.innerHTML = "<div style='text-align:center;color:#6b7280;font-size:14px;'>Appuyez sur + Ajouter pour commencer</div>";
         return;
       }
       const maxLen = Math.max(...rows.map(r => (r.name || "").length), 5);
@@ -701,8 +794,22 @@
       renderWidgetPreview(rows);
 
       if (window.Capacitor?.Plugins?.WidgetBridge) {
+        const rowCount = parseInt(document.getElementById("widgetRowCount")?.value || "3", 10);
+        const firstRowMode = document.getElementById("widgetFirstRow")?.value || "past";
+        const rawBirthdays = allBirthdays.map(b => ({
+          first_name: b.first_name,
+          birth_day: b.birth_day,
+          birth_month: b.birth_month,
+          birth_year: b.birth_year || null
+        }));
         await window.Capacitor.Plugins.WidgetBridge.saveWidgetData({
-          json: JSON.stringify({ rows, updatedAt: new Date().toTimeString().slice(0, 8) })
+          json: JSON.stringify({
+            rows,
+            birthdays: rawBirthdays,
+            rowCount,
+            firstRowMode,
+            updatedAt: new Date().toTimeString().slice(0, 8)
+          })
         });
       }
 
