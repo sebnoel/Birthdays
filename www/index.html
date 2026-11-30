@@ -44,9 +44,13 @@
 
   <!-- Notification Time Setting -->
   <div class="card">
-    <div style="display:flex; justify-content:space-between; align-items:center; gap:10px;">
-      <span style="font-size:14px; font-weight:600;">Rappel la veille à :</span>
-      <input type="time" id="notifTime" value="09:00" style="width:120px;" onchange="saveNotifTime()" />
+    <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
+      <span style="font-size:14px; font-weight:600; white-space:nowrap;">Rappel</span>
+      <select id="notifDay" onchange="saveNotifSettings()" style="width:auto; flex:1; min-width:120px;">
+        <option value="1">la veille</option>
+        <option value="0">le jour même</option>
+      </select>
+      <input type="time" id="notifTime" value="09:00" style="width:115px;" onchange="saveNotifSettings()" />
     </div>
   </div>
 
@@ -102,6 +106,8 @@
     async function init() {
       const savedTime = localStorage.getItem("notifTime");
       if (savedTime) document.getElementById("notifTime").value = savedTime;
+      const savedDay = localStorage.getItem("notifDay");
+      if (savedDay !== null) document.getElementById("notifDay").value = savedDay;
 
       const { data: { session } } = await db.auth.getSession();
       if (!session) await db.auth.signInAnonymously();
@@ -275,16 +281,20 @@
         let bday = new Date(now.getFullYear(), b.birth_month - 1, b.birth_day);
         if (bday <= now) bday.setFullYear(now.getFullYear() + 1);
 
+        const dayOffset = parseInt(document.getElementById("notifDay").value, 10);
         const remindDate = new Date(bday);
-        remindDate.setDate(remindDate.getDate() - 1);
+        remindDate.setDate(remindDate.getDate() - dayOffset);
         remindDate.setHours(hour, minute, 0, 0);
 
         if (remindDate > now) {
           const age = b.birth_year ? ` (${bday.getFullYear() - b.birth_year} ans)` : "";
+          const isSameDay = dayOffset === 0;
           scheduleList.push({
             id: idx + 1,
-            title: "Anniversaire demain !",
-            body: `${b.first_name}${age} fête son anniversaire demain.`,
+            title: isSameDay ? "Anniversaire aujourd'hui !" : "Anniversaire demain !",
+            body: isSameDay
+              ? `${b.first_name}${age} fête son anniversaire aujourd'hui.`
+              : `${b.first_name}${age} fête son anniversaire demain.`,
             schedule: { at: remindDate }
           });
         }
@@ -293,7 +303,8 @@
       if (scheduleList.length) await Notifs.schedule({ notifications: scheduleList });
     }
 
-    function saveNotifTime() {
+    function saveNotifSettings() {
+      localStorage.setItem("notifDay", document.getElementById("notifDay").value);
       localStorage.setItem("notifTime", document.getElementById("notifTime").value);
       updateWidgetAndNotifications();
     }
