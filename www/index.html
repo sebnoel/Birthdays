@@ -334,7 +334,7 @@
   <div id="view-home">
     <div class="header">
       <h1>Anniversaires</h1>
-      <button class="icon-btn" onclick="openAddModal()" aria-label="Ajouter">+</button>
+      <button onclick="openAddModal()" style="width:auto; padding:8px 14px; border-radius:20px; font-size:14px; display:flex; align-items:center; gap:5px;">+ Ajouter</button>
     </div>
 
     <div class="widget-preview" id="widgetPreview">Chargement du widget...</div>
@@ -381,6 +381,11 @@
           <option value="next">Prochain anniversaire</option>
         </select>
       </div>
+    </div>
+
+    <div class="section-title">Ajout manuel</div>
+    <div class="card">
+      <button onclick="openAddModal()">+ Ajouter un anniversaire</button>
     </div>
 
     <div class="section-title">Importer des anniversaires</div>
