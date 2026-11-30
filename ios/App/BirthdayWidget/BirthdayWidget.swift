@@ -69,17 +69,13 @@ struct BirthdayWidgetEntryView: View {
     }
 
     private var rowFontSize: CGFloat {
-        entry.payload.rows.count >= 5 ? 13.5 : (entry.payload.rows.count == 4 ? 14.5 : 15.5)
-    }
-
-    private var rowVerticalPadding: CGFloat {
-        entry.payload.rows.count >= 5 ? 3.0 : (entry.payload.rows.count == 4 ? 4.5 : 6.0)
+        entry.payload.rows.count >= 5 ? 14.0 : (entry.payload.rows.count == 4 ? 14.8 : 15.5)
     }
 
     var body: some View {
-        VStack(spacing: 2) {
-            Spacer(minLength: 0)
-            ForEach(entry.payload.rows) { row in
+        let rows = entry.payload.rows
+        VStack(spacing: 0) {
+            ForEach(Array(rows.enumerated()), id: \.element.id) { index, row in
                 let isToday = row.type == "today"
                 let isNext = row.type == "next"
                 let isPast = row.type == "past"
@@ -98,8 +94,8 @@ struct BirthdayWidgetEntryView: View {
                 .font(.system(size: rowFontSize, weight: (isToday || isNext) ? .bold : .regular))
                 .italic(isPast)
                 .foregroundColor(isToday ? Color(red: 0.44, green: 0.25, blue: 0.07) : (isPast ? Color.black.opacity(0.55) : .black))
-                .padding(.vertical, rowVerticalPadding)
                 .padding(.horizontal, 6)
+                .frame(maxHeight: .infinity)
                 .background(
                     Group {
                         if isToday {
@@ -109,22 +105,23 @@ struct BirthdayWidgetEntryView: View {
                                     RoundedRectangle(cornerRadius: 8)
                                         .stroke(Color(red: 0.91, green: 0.70, blue: 0.03), lineWidth: 1.5)
                                 )
+                                .padding(.vertical, 1.5)
                         }
                     }
                 )
-                .overlay(
-                    VStack {
-                        if isNext {
-                            Rectangle().frame(height: 1.5).foregroundColor(.blue)
-                            Spacer()
-                            Rectangle().frame(height: 1.5).foregroundColor(.blue)
-                        }
+
+                if index < rows.count - 1 {
+                    let nextRow = rows[index + 1]
+                    if !isToday && nextRow.type != "today" {
+                        Rectangle()
+                            .fill(Color.blue.opacity(0.35))
+                            .frame(height: 0.75)
+                            .padding(.horizontal, 6)
                     }
-                )
+                }
             }
-            Spacer(minLength: 0)
         }
-        .padding(.vertical, 6)
+        .padding(.vertical, 4)
         .padding(.horizontal, 10)
         .containerBackground(for: .widget) {
             Color(red: 1.0, green: 0.976, blue: 0.765)

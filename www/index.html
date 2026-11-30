@@ -88,7 +88,7 @@
     .widget-preview {
       background: var(--widget-bg);
       border-radius: 16px;
-      padding: 8px 12px;
+      padding: 6px 12px;
       margin-bottom: 12px;
       box-shadow: 0 2px 6px rgba(0, 0, 0, 0.05);
       --name-col: 90px;
@@ -98,19 +98,19 @@
       grid-template-columns: var(--name-col) 1fr auto;
       align-items: center;
       column-gap: 8px;
-      padding: 3px 6px;
+      padding: 4px 6px;
       font-size: 14px;
       line-height: 1.2;
       border-radius: 7px;
     }
+    .w-sep {
+      height: 1px;
+      background: rgba(0, 122, 255, 0.35);
+      margin: 0 6px;
+    }
     .w-past { color: #6b7280; font-style: italic; font-size: 13px; }
     .w-next {
       font-weight: 700;
-      border-top: 1.5px solid var(--primary);
-      border-bottom: 1.5px solid var(--primary);
-      border-radius: 0;
-      margin: 2px 0;
-      padding: 4px 6px;
     }
     .w-today {
       font-weight: 800;
@@ -677,13 +677,18 @@
       const colWidth = Math.min(Math.max(maxLen + 1, 6), 15);
       el.style.setProperty("--name-col", `${colWidth}ch`);
 
-      el.innerHTML = rows.map(r => `
-        <div class="w-row w-${r.type}">
-          <span style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${r.name}</span>
-          <span style="text-align:center;white-space:nowrap;">${r.date}</span>
-          <span style="text-align:right;white-space:nowrap;">${r.age}</span>
-        </div>
-      `).join("");
+      el.innerHTML = rows.map((r, i) => {
+        const rowHtml = `
+          <div class="w-row w-${r.type}">
+            <span style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${r.name}</span>
+            <span style="text-align:center;white-space:nowrap;">${r.date}</span>
+            <span style="text-align:right;white-space:nowrap;">${r.age}</span>
+          </div>
+        `;
+        const nextRow = rows[i + 1];
+        const showSep = nextRow && r.type !== "today" && nextRow.type !== "today";
+        return rowHtml + (showSep ? `<div class="w-sep"></div>` : "");
+      }).join("");
     }
 
     async function updateWidgetAndNotifications() {
