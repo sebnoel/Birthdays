@@ -34,6 +34,7 @@
     .bday-left { display: flex; align-items: center; gap: 10px; }
     .bday-left input[type="checkbox"] { width: 18px; height: 18px; }
   </style>
+  <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
 </head>
 <body>
   <h1>Anniversaires</h1>
@@ -43,45 +44,16 @@
 
   <!-- Notification Time Setting -->
   <div class="card">
-    <div style="display:flex; justify-content:space-between; align-items:center; gap:10px;">
-      <span style="font-size:14px; font-weight:600;">Rappel la veille à :</span>
-      <input type="time" id="notifTime" value="09:00" style="width:120px;" onchange="saveNotifTime()" />
-    </div>
-  </div>
-
-  <!-- Add Birthday Form -->
-  <div class="card">
-    <div class="grid-2">
-      <input id="firstName" placeholder="Prénom *" />
-      <input id="lastName" placeholder="Nom" />
-    </div>
-    <div class="grid-3">
-      <input id="birthDay" type="number" min="1" max="31" placeholder="Jour (1-31) *" />
-      <input id="birthMonth" type="number" min="1" max="12" placeholder="Mois (1-12) *" />
-      <input id="birthYear" type="number" min="1900" max="2026" placeholder="Année" />
-    </div>
-    <div class="grid-2">
-      <input id="groupName" placeholder="Groupe (ex: Famille)" value="Famille" />
-      <button onclick="addBirthday()">Ajouter</button>
-    </div>
-  </div>
-
-  <!-- Group Tabs & Share Actions -->
-  <div class="tabs" id="groupTabs"></div>
-  <div class="grid-2" style="margin-bottom:12px;">
-    <button class="secondary" onclick="shareSelected()">Partager sélection</button>
-    <button class="secondary" onclick="shareCurrentGroup()">Partager le groupe</button>
-  </div>
-
-  <!-- Birthday List -->
-    <div class="card">
-    <h3 style="margin-top:0">Importer depuis Google Sheets</h3>
+    <h3 style="margin-top:0">Importer des anniversaires</h3>
     <p style="font-size:12px; color:#6b7280; margin-top:-8px">
-      En-têtes reconnus (dans n'importe quel ordre) : <strong>Prénom</strong>, <strong>Nom</strong>, <strong>Date</strong>, <strong>Groupe</strong><br/>
-      <em>(La feuille doit être partagée en « Tous les utilisateurs disposant du lien »)</em>
+      Colonnes reconnues : <strong>Prénom</strong>, <strong>Nom</strong>, <strong>Date</strong>, <strong>Groupe</strong><br/>
+      <em>Colle un lien Google Sheets ou OneDrive (partagé en lecture), ou choisis un fichier.</em>
     </p>
-    <input type="url" id="sheetUrl" placeholder="Coller le lien Google Sheets ici..." />
-    <button class="secondary" onclick="importFromGoogleSheet()">Importer la feuille</button>
+    <input type="url" id="sheetUrl" placeholder="Lien Google Sheets ou OneDrive..." />
+    <button class="secondary" onclick="importFromUrl()">Importer depuis le lien</button>
+    <div style="text-align:center; margin:8px 0; font-size:12px; color:#9ca3af;">— ou —</div>
+    <input type="file" id="localFile" accept=".xlsx,.xls,.csv" style="display:none" onchange="importFromLocalFile(event)" />
+    <button class="secondary" onclick="document.getElementById('localFile').click()">Choisir un fichier (.xlsx, .csv)</button>
   </div>
 
   <div class="card" id="birthdayList"></div>
@@ -423,108 +395,160 @@
       ].join("|");
     }
 
-    async function importFromGoogleSheet() {
+    function buildDownloadUrl(rawUrl) {
+      const gMatch = rawUrl.match(/\/spreadsheets\/d\/([a-zA-Z0-9-_]+)/);
+      if (gMatch) {
+        const gidMatch = rawUrl.match(/[?&#]gid=([0-9]+)/);
+        const gid = gidMatch ? gidMatch[1] : "0";
+        return `https://docs.google.com/spreadsheets/d/${gMatch[1]}/export?format=csv&gid=${gid}`;
+      }
+
+      if (rawUrl.includes("onedrive.live.com") || rawUrl.includes("1drv.ms")) {
+        const base64 = btoa(rawUrl).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+        return `https://api.onedrive.com/v1.0/shares/u!${base64}/root/content`;
+      }
+
+      if (rawUrl.includes("sharepoint.com")) {
+        const urlObj = new URL(rawUrl);
+        urlObj.searchParams.set("download", "1");
+        return urlObj.toString();
+      }
+
+      throw new Error("Lien non reconnu. Utilise un lien de partage Google Sheets ou OneDrive.");
+    }
+
+    async function processWorkbookRows(rows) {
+      if (!rows || rows.length < 2) {
+        return alert("La feuille semble vide.");
+      }
+
+      const headers = rows[0].map(cell => normalizeHeader(String(cell || "")));
+      const idxFirst = headers.findIndex(h => h === "prenom" || h === "first_name" || h === "firstname");
+      const idxLast = headers.findIndex(h => h === "nom" || h === "last_name" || h === "lastname");
+      const idxDate = headers.findIndex(h => h === "date" || h === "date de naissance" || h === "anniversaire");
+      const idxGroup = headers.findIndex(h => h === "groupe" || h === "group" || h === "categorie");
+
+      if (idxFirst === -1 || idxDate === -1) {
+        return alert("Colonnes obligatoires manquantes : assure-toi d'avoir au moins « Prénom » et « Date » en en-tête.");
+      }
+
+      const { data: { user } } = await db.auth.getUser();
+      const { data: existingRows, error: fetchErr } = await db
+        .from("birthdays")
+        .select("first_name, last_name, birth_day, birth_month, birth_year");
+
+      if (fetchErr) return alert(fetchErr.message);
+
+      const existingKeys = new Set(
+        (existingRows || []).map(r =>
+          makeDuplicateKey(r.first_name, r.last_name, r.birth_day, r.birth_month, r.birth_year)
+        )
+      );
+
+      const toInsert = [];
+      let duplicatesSkipped = 0;
+
+      for (let i = 1; i < rows.length; i++) {
+        const cols = rows[i];
+        const first_name = String(cols[idxFirst] || "").trim();
+        const last_name = idxLast !== -1 ? String(cols[idxLast] || "").trim() : "";
+        const rawDateCell = cols[idxDate];
+
+        let parsedDate = null;
+        if (rawDateCell instanceof Date && !isNaN(rawDateCell)) {
+          parsedDate = {
+            birth_day: rawDateCell.getDate(),
+            birth_month: rawDateCell.getMonth() + 1,
+            birth_year: rawDateCell.getFullYear()
+          };
+        } else {
+          parsedDate = parseFlexibleDate(String(rawDateCell || ""));
+        }
+
+        const group_name = (idxGroup !== -1 && cols[idxGroup]) ? String(cols[idxGroup]).trim() : "Général";
+        if (!first_name || !parsedDate) continue;
+
+        const { birth_day, birth_month, birth_year } = parsedDate;
+        if (birth_day < 1 || birth_day > 31 || birth_month < 1 || birth_month > 12) continue;
+
+        const key = makeDuplicateKey(first_name, last_name, birth_day, birth_month, birth_year);
+        if (existingKeys.has(key)) {
+          duplicatesSkipped++;
+          continue;
+        }
+
+        existingKeys.add(key);
+        toInsert.push({
+          user_id: user.id,
+          first_name,
+          last_name,
+          birth_day,
+          birth_month,
+          birth_year,
+          group_name
+        });
+      }
+
+      if (!toInsert.length && duplicatesSkipped > 0) {
+        return alert(`Aucun nouvel ajout : ${duplicatesSkipped} doublon(s) ignoré(s).`);
+      }
+      if (!toInsert.length) {
+        return alert("Aucune ligne valide trouvée. Vérifie le format des dates.");
+      }
+
+      const { error } = await db.from("birthdays").insert(toInsert);
+      if (error) return alert(error.message);
+
+      document.getElementById("sheetUrl").value = "";
+      const msg = duplicatesSkipped > 0
+        ? `${toInsert.length} anniversaire(s) importé(s) (${duplicatesSkipped} doublon(s) ignoré(s)).`
+        : `${toInsert.length} anniversaire(s) importé(s) !`;
+      alert(msg);
+      await loadBirthdays();
+    }
+
+    async function importFromUrl() {
       const rawUrl = document.getElementById("sheetUrl").value.trim();
-      if (!rawUrl) return alert("Veuillez coller un lien Google Sheets.");
-
-      const idMatch = rawUrl.match(/\/spreadsheets\/d\/([a-zA-Z0-9-_]+)/);
-      if (!idMatch) return alert("Lien Google Sheets invalide.");
-
-      const sheetId = idMatch[1];
-      const gidMatch = rawUrl.match(/[?&#]gid=([0-9]+)/);
-      const gid = gidMatch ? gidMatch[1] : "0";
-      const csvUrl = `https://docs.google.com/spreadsheets/d/${sheetId}/export?format=csv&gid=${gid}`;
+      if (!rawUrl) return alert("Veuillez coller un lien Google Sheets ou OneDrive.");
 
       try {
-        const res = await fetch(csvUrl);
-        if (!res.ok) throw new Error("Impossible d'accéder à la feuille. Vérifie qu'elle est partagée en lecture publique.");
-        const text = await res.text();
-        if (text.trim().startsWith("<!DOCTYPE html")) {
-          throw new Error("Feuille privée : active le partage « Tous les utilisateurs disposant du lien ».");
+        const downloadUrl = buildDownloadUrl(rawUrl);
+        const res = await fetch(downloadUrl);
+        if (!res.ok) {
+          throw new Error("Accès refusé. Vérifie que le fichier est partagé en lecture publique.");
         }
 
-        const lines = text.split(/\r?\n/).filter(l => l.trim() !== "");
-        if (lines.length < 2) return alert("La feuille semble vide.");
-
-        const delimiter = lines[0].includes(";") ? ";" : ",";
-        const headers = parseCsvLine(lines[0], delimiter).map(normalizeHeader);
-
-        const idxFirst = headers.findIndex(h => h === "prenom" || h === "first_name" || h === "firstname");
-        const idxLast = headers.findIndex(h => h === "nom" || h === "last_name" || h === "lastname");
-        const idxDate = headers.findIndex(h => h === "date" || h === "date de naissance" || h === "anniversaire");
-        const idxGroup = headers.findIndex(h => h === "groupe" || h === "group" || h === "categorie");
-
-        if (idxFirst === -1 || idxDate === -1) {
-          return alert("Colonnes obligatoires manquantes : assure-toi d'avoir au moins « Prénom » et « Date » en en-tête.");
+        const buffer = await res.arrayBuffer();
+        const firstBytes = new TextDecoder().decode(buffer.slice(0, 100)).trim();
+        if (firstBytes.startsWith("<!DOCTYPE html") || firstBytes.startsWith("<html")) {
+          throw new Error("Fichier privé : active le partage « Toute personne disposant du lien ».");
         }
 
-        const { data: { user } } = await db.auth.getUser();
-
-        const { data: existingRows, error: fetchErr } = await db
-          .from("birthdays")
-          .select("first_name, last_name, birth_day, birth_month, birth_year");
-
-        if (fetchErr) return alert(fetchErr.message);
-
-        const existingKeys = new Set(
-          (existingRows || []).map(r =>
-            makeDuplicateKey(r.first_name, r.last_name, r.birth_day, r.birth_month, r.birth_year)
-          )
-        );
-
-        const toInsert = [];
-        let duplicatesSkipped = 0;
-
-        for (let i = 1; i < lines.length; i++) {
-          const cols = parseCsvLine(lines[i], delimiter);
-          const first_name = (cols[idxFirst] || "").trim();
-          const last_name = idxLast !== -1 ? (cols[idxLast] || "").trim() : "";
-          const parsedDate = parseFlexibleDate(cols[idxDate]);
-          const group_name = (idxGroup !== -1 && cols[idxGroup]) ? cols[idxGroup].trim() : "Général";
-
-          if (!first_name || !parsedDate) continue;
-
-          const { birth_day, birth_month, birth_year } = parsedDate;
-          if (birth_day < 1 || birth_day > 31 || birth_month < 1 || birth_month > 12) continue;
-
-          const key = makeDuplicateKey(first_name, last_name, birth_day, birth_month, birth_year);
-          if (existingKeys.has(key)) {
-            duplicatesSkipped++;
-            continue;
-          }
-
-          existingKeys.add(key);
-          toInsert.push({
-            user_id: user.id,
-            first_name,
-            last_name,
-            birth_day,
-            birth_month,
-            birth_year,
-            group_name
-          });
-        }
-
-        if (!toInsert.length && duplicatesSkipped > 0) {
-          return alert(`Aucun nouvel ajout : ${duplicatesSkipped} doublon(s) ignoré(s).`);
-        }
-        if (!toInsert.length) {
-          return alert("Aucune ligne valide trouvée. Vérifie le format des dates (ex: JJ/MM/AAAA).");
-        }
-
-        const { error } = await db.from("birthdays").insert(toInsert);
-        if (error) return alert(error.message);
-
-        document.getElementById("sheetUrl").value = "";
-        const msg = duplicatesSkipped > 0
-          ? `${toInsert.length} anniversaire(s) importé(s) (${duplicatesSkipped} doublon(s) ignoré(s)).`
-          : `${toInsert.length} anniversaire(s) importé(s) !`;
-        alert(msg);
-        await loadBirthdays();
+        const workbook = XLSX.read(buffer, { type: "array", cellDates: true });
+        const firstSheet = workbook.Sheets[workbook.SheetNames[0]];
+        const rows = XLSX.utils.sheet_to_json(firstSheet, { header: 1, defval: "" });
+        await processWorkbookRows(rows);
       } catch (err) {
         alert(err.message);
       }
     }
+
+    async function importFromLocalFile(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+      try {
+        const buffer = await file.arrayBuffer();
+        const workbook = XLSX.read(buffer, { type: "array", cellDates: true });
+        const firstSheet = workbook.Sheets[workbook.SheetNames[0]];
+        const rows = XLSX.utils.sheet_to_json(firstSheet, { header: 1, defval: "" });
+        await processWorkbookRows(rows);
+      } catch (err) {
+        alert("Erreur de lecture du fichier : " + err.message);
+      } finally {
+        event.target.value = "";
+      }
+    }
+
 
     init();
   </script>
