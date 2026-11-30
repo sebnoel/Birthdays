@@ -589,7 +589,7 @@
           <div class="bday-item">
             <div class="bday-left">
               <input type="checkbox" ${selectedIds.has(b.id) ? "checked" : ""} onchange="toggleSelect('${b.id}')" />
-              <div class="bday-info">
+              <div class="bday-info" onclick="openEditModal('${b.id}')">
                 <div class="bday-name">${b.first_name} ${b.last_name || ""}</div>
                 <div class="bday-meta">${dateStr} • ${b.group_name || "Général"}</div>
               </div>
