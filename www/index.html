@@ -91,22 +91,35 @@
       padding: 8px 12px;
       margin-bottom: 12px;
       box-shadow: 0 2px 6px rgba(0, 0, 0, 0.05);
+      --name-col: 90px;
     }
     .w-row {
       display: grid;
-      grid-template-columns: 1.35fr 1fr 0.65fr;
+      grid-template-columns: var(--name-col) 1fr auto;
       align-items: center;
-      padding: 4px 0;
+      column-gap: 8px;
+      padding: 3px 6px;
       font-size: 14px;
-      line-height: 1.25;
+      line-height: 1.2;
+      border-radius: 7px;
     }
     .w-past { color: #6b7280; font-style: italic; font-size: 13px; }
     .w-next {
       font-weight: 700;
       border-top: 1.5px solid var(--primary);
       border-bottom: 1.5px solid var(--primary);
+      border-radius: 0;
       margin: 2px 0;
-      padding: 5px 0;
+      padding: 4px 6px;
+    }
+    .w-today {
+      font-weight: 800;
+      background: #fde047;
+      color: #713f12;
+      border: 1.5px solid #eab308;
+      border-radius: 8px;
+      margin: 2px 0;
+      padding: 4px 6px;
     }
 
     /* Form Controls */
@@ -351,6 +364,25 @@
       </div>
     </div>
 
+    <div class="section-title">Widget</div>
+    <div class="card">
+      <div class="setting-row" style="margin-bottom:10px;">
+        <span style="font-size:15px; font-weight:500;">Nombre de lignes</span>
+        <select id="widgetRowCount" onchange="saveWidgetSettings()" style="max-width:120px;">
+          <option value="3">3 lignes</option>
+          <option value="4">4 lignes</option>
+          <option value="5">5 lignes</option>
+        </select>
+      </div>
+      <div class="setting-row">
+        <span style="font-size:15px; font-weight:500;">Première ligne</span>
+        <select id="widgetFirstRow" onchange="saveWidgetSettings()" style="max-width:210px;">
+          <option value="past">Dernier anniversaire passé</option>
+          <option value="next">Prochain anniversaire</option>
+        </select>
+      </div>
+    </div>
+
     <div class="section-title">Importer des anniversaires</div>
     <div class="card">
       <p style="font-size:13px; color:var(--muted); margin:0 0 10px;">
@@ -443,6 +475,10 @@
       if (savedTime) document.getElementById("notifTime").value = savedTime;
       const savedDay = localStorage.getItem("notifDay");
       if (savedDay !== null) document.getElementById("notifDay").value = savedDay;
+      const savedRowCount = localStorage.getItem("widgetRowCount");
+      if (savedRowCount) document.getElementById("widgetRowCount").value = savedRowCount;
+      const savedFirstRow = localStorage.getItem("widgetFirstRow");
+      if (savedFirstRow) document.getElementById("widgetFirstRow").value = savedFirstRow;
 
       const { data: { session } } = await db.auth.getSession();
       if (!session) await db.auth.signInAnonymously();
@@ -560,8 +596,17 @@
       }).join("") || "<p style='color:var(--muted);text-align:center;margin:12px 0;'>Aucun anniversaire</p>";
     }
 
+    function saveWidgetSettings() {
+      localStorage.setItem("widgetRowCount", document.getElementById("widgetRowCount").value);
+      localStorage.setItem("widgetFirstRow", document.getElementById("widgetFirstRow").value);
+      updateWidgetAndNotifications();
+    }
+
     function buildWidgetRows() {
       if (!allBirthdays.length) return [];
+      const rowCount = parseInt(document.getElementById("widgetRowCount")?.value || "3", 10);
+      const firstRowMode = document.getElementById("widgetFirstRow")?.value || "past";
+
       const now = new Date();
       const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
       const fmtDate = new Intl.DateTimeFormat("fr-FR", { day: "numeric", month: "long" });
@@ -578,7 +623,7 @@
         const pastAge = b.birth_year ? (lastDate.getFullYear() - b.birth_year) : null;
 
         let label = fmtDate.format(nextDate);
-        if (diffDays === 0) label = "Aujourd'hui !";
+        if (diffDays === 0) label = "🎂 Aujourd'hui !";
         else if (diffDays === 1) label = "Demain !";
 
         return {
@@ -596,9 +641,29 @@
       const upcoming = [...enriched].sort((a, b) => a.diffDays - b.diffDays);
 
       const rows = [];
-      if (mostRecentPast) rows.push({ type: "past", name: mostRecentPast.name, date: mostRecentPast.pastLabel, age: mostRecentPast.pastAgeText });
-      if (upcoming[0]) rows.push({ type: "next", name: upcoming[0].name, date: upcoming[0].nextLabel, age: upcoming[0].nextAgeText });
-      if (upcoming[1]) rows.push({ type: "future", name: upcoming[1].name, date: upcoming[1].nextLabel, age: upcoming[1].nextAgeText });
+      let upcomingLimit = rowCount;
+
+      if (firstRowMode === "past" && mostRecentPast) {
+        rows.push({
+          type: "past",
+          name: mostRecentPast.name,
+          date: mostRecentPast.pastLabel,
+          age: mostRecentPast.pastAgeText
+        });
+        upcomingLimit = rowCount - 1;
+      }
+
+      upcoming.slice(0, upcomingLimit).forEach((item, idx) => {
+        const isToday = item.diffDays === 0;
+        const rowType = isToday ? "today" : (idx === 0 ? "next" : "future");
+        rows.push({
+          type: rowType,
+          name: item.name,
+          date: item.nextLabel,
+          age: item.nextAgeText
+        });
+      });
+
       return rows;
     }
 
@@ -608,12 +673,15 @@
         el.innerHTML = "<div style='text-align:center;color:#6b7280;font-size:14px;'>Appuyez sur + pour ajouter un anniversaire</div>";
         return;
       }
-      const timeStr = new Date().toTimeString().slice(0, 8);
+      const maxLen = Math.max(...rows.map(r => (r.name || "").length), 5);
+      const colWidth = Math.min(Math.max(maxLen + 1, 6), 15);
+      el.style.setProperty("--name-col", `${colWidth}ch`);
+
       el.innerHTML = rows.map(r => `
         <div class="w-row w-${r.type}">
-          <span>${r.name}</span>
-          <span style="text-align:center">${r.date}</span>
-          <span style="text-align:right">${r.age}</span>
+          <span style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${r.name}</span>
+          <span style="text-align:center;white-space:nowrap;">${r.date}</span>
+          <span style="text-align:right;white-space:nowrap;">${r.age}</span>
         </div>
       `).join("");
     }

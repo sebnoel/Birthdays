@@ -62,27 +62,59 @@ struct Provider: TimelineProvider {
 struct BirthdayWidgetEntryView: View {
     var entry: Provider.Entry
 
+    private var nameColumnWidth: CGFloat {
+        let maxChars = entry.payload.rows.map { $0.name.count }.max() ?? 6
+        let clamped = min(max(maxChars, 5), 14)
+        return CGFloat(clamped) * 8.6 + 8
+    }
+
+    private var rowFontSize: CGFloat {
+        entry.payload.rows.count >= 5 ? 13.5 : (entry.payload.rows.count == 4 ? 14.5 : 15.5)
+    }
+
+    private var rowVerticalPadding: CGFloat {
+        entry.payload.rows.count >= 5 ? 3.0 : (entry.payload.rows.count == 4 ? 4.5 : 6.0)
+    }
+
     var body: some View {
-        VStack(spacing: 0) {
+        VStack(spacing: 2) {
+            Spacer(minLength: 0)
             ForEach(entry.payload.rows) { row in
+                let isToday = row.type == "today"
+                let isNext = row.type == "next"
+                let isPast = row.type == "past"
+
                 HStack(spacing: 6) {
                     Text(row.name)
                         .lineLimit(1)
-                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .frame(width: nameColumnWidth, alignment: .leading)
                     Text(row.date)
                         .lineLimit(1)
                         .frame(maxWidth: .infinity, alignment: .center)
                     Text(row.age)
                         .lineLimit(1)
-                        .frame(minWidth: 58, alignment: .trailing)
+                        .frame(minWidth: 52, alignment: .trailing)
                 }
-                .font(.system(size: 16, weight: row.type == "next" ? .bold : .regular))
-                .italic(row.type == "past")
-                .foregroundColor(row.type == "past" ? Color.black.opacity(0.55) : .black)
-                .frame(maxHeight: .infinity)
+                .font(.system(size: rowFontSize, weight: (isToday || isNext) ? .bold : .regular))
+                .italic(isPast)
+                .foregroundColor(isToday ? Color(red: 0.44, green: 0.25, blue: 0.07) : (isPast ? Color.black.opacity(0.55) : .black))
+                .padding(.vertical, rowVerticalPadding)
+                .padding(.horizontal, 6)
+                .background(
+                    Group {
+                        if isToday {
+                            RoundedRectangle(cornerRadius: 8)
+                                .fill(Color(red: 0.99, green: 0.88, blue: 0.28))
+                                .overlay(
+                                    RoundedRectangle(cornerRadius: 8)
+                                        .stroke(Color(red: 0.91, green: 0.70, blue: 0.03), lineWidth: 1.5)
+                                )
+                        }
+                    }
+                )
                 .overlay(
                     VStack {
-                        if row.type == "next" {
+                        if isNext {
                             Rectangle().frame(height: 1.5).foregroundColor(.blue)
                             Spacer()
                             Rectangle().frame(height: 1.5).foregroundColor(.blue)
@@ -90,11 +122,12 @@ struct BirthdayWidgetEntryView: View {
                     }
                 )
             }
+            Spacer(minLength: 0)
         }
-        .padding(.vertical, 8)
-        .padding(.horizontal, 14)
+        .padding(.vertical, 6)
+        .padding(.horizontal, 10)
         .containerBackground(for: .widget) {
-            Color(red: 1.0, green: 0.976, blue: 0.765) // Pastel yellow #FFF9C3
+            Color(red: 1.0, green: 0.976, blue: 0.765)
         }
     }
 }
