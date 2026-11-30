@@ -87,20 +87,27 @@
     /* Widget Preview */
     .widget-preview {
       background: var(--widget-bg);
-      border-radius: 20px;
-      padding: 14px 16px;
-      margin-bottom: 16px;
-      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.05);
+      border-radius: 16px;
+      padding: 8px 12px;
+      margin-bottom: 12px;
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.05);
     }
     .w-row {
       display: grid;
-      grid-template-columns: 1.2fr 1.2fr 0.8fr;
-      padding: 6px 0;
+      grid-template-columns: 1.35fr 1fr 0.65fr;
+      align-items: center;
+      padding: 4px 0;
       font-size: 14px;
+      line-height: 1.25;
     }
-    .w-past { color: #6b7280; font-style: italic; }
-    .w-next { font-weight: 700; border-top: 1.5px solid var(--primary); border-bottom: 1.5px solid var(--primary); }
-    .w-maj { text-align: right; font-size: 11px; color: #6b7280; margin-top: 4px; }
+    .w-past { color: #6b7280; font-style: italic; font-size: 13px; }
+    .w-next {
+      font-weight: 700;
+      border-top: 1.5px solid var(--primary);
+      border-bottom: 1.5px solid var(--primary);
+      margin: 2px 0;
+      padding: 5px 0;
+    }
 
     /* Form Controls */
     input, select, button {
@@ -608,7 +615,7 @@
           <span style="text-align:center">${r.date}</span>
           <span style="text-align:right">${r.age}</span>
         </div>
-      `).join("") + `<div class="w-maj">Maj : ${timeStr}</div>`;
+      `).join("");
     }
 
     async function updateWidgetAndNotifications() {
