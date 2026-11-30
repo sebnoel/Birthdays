@@ -64,20 +64,22 @@ struct BirthdayWidgetEntryView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            Spacer(minLength: 0)
             ForEach(entry.payload.rows) { row in
-                HStack {
+                HStack(spacing: 6) {
                     Text(row.name)
+                        .lineLimit(1)
                         .frame(maxWidth: .infinity, alignment: .leading)
                     Text(row.date)
+                        .lineLimit(1)
                         .frame(maxWidth: .infinity, alignment: .center)
                     Text(row.age)
-                        .frame(maxWidth: .infinity, alignment: .trailing)
+                        .lineLimit(1)
+                        .frame(minWidth: 58, alignment: .trailing)
                 }
-                .font(.system(size: 15, weight: row.type == "next" ? .bold : .regular))
+                .font(.system(size: 16, weight: row.type == "next" ? .bold : .regular))
                 .italic(row.type == "past")
                 .foregroundColor(row.type == "past" ? Color.black.opacity(0.55) : .black)
-                .padding(.vertical, 6)
+                .frame(maxHeight: .infinity)
                 .overlay(
                     VStack {
                         if row.type == "next" {
@@ -88,15 +90,9 @@ struct BirthdayWidgetEntryView: View {
                     }
                 )
             }
-            Spacer(minLength: 4)
-            HStack {
-                Spacer()
-                Text("Maj : \(entry.payload.updatedAt)")
-                    .font(.system(size: 11))
-                    .foregroundColor(Color.black.opacity(0.55))
-            }
         }
-        .padding(.horizontal, 4)
+        .padding(.vertical, 8)
+        .padding(.horizontal, 14)
         .containerBackground(for: .widget) {
             Color(red: 1.0, green: 0.976, blue: 0.765) // Pastel yellow #FFF9C3
         }
@@ -113,5 +109,6 @@ struct BirthdayWidget: Widget {
         .configurationDisplayName("Anniversaires")
         .description("Affiche les prochains anniversaires.")
         .supportedFamilies([.systemMedium])
+        .contentMarginsDisabled()
     }
 }
