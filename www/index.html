@@ -466,30 +466,39 @@
   </nav>
 
   <script>
-
-    // Gestion des liens partagés https://sebnoel.github.io/Birthdays/?import=...
-    (function handleIncomingWebShareLink() {
+    (function redirectSharedLinkToApp() {
       const params = new URLSearchParams(window.location.search);
       const rawImport = params.get("import") || params.get("data");
-      if (!rawImport) return;
+      if (!rawImport || window.Capacitor) return;
 
-      // Si ouvert depuis Safari mobile et que l app iOS est installée, tenter d ouvrir l app native
-      const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) && !window.Capacitor;
-      if (isIOS) {
-        window.location.href = "birthdaysapp://import?data=" + encodeURIComponent(rawImport);
-      }
+      const appUrl = "birthdaysapp://import?data=" + encodeURIComponent(rawImport);
+
+      // Masquer immédiatement toute l interface web avant le rendu du body
+      const style = document.createElement("style");
+      style.textContent = "body > *:not(#birthdays-redirect-screen) { display: none !important; } body { margin: 0; background: #F2F2F7; font-family: -apple-system, BlinkMacSystemFont, sans-serif; }";
+      document.head.appendChild(style);
 
       window.addEventListener("DOMContentLoaded", () => {
-        setTimeout(() => {
-          if (typeof handleSharedImportPayload === "function") {
-            handleSharedImportPayload(rawImport);
-          } else if (typeof importSharedData === "function") {
-            importSharedData(rawImport);
-          }
-          window.history.replaceState({}, document.title, window.location.pathname);
-        }, 800);
+        const screen = document.createElement("div");
+        screen.id = "birthdays-redirect-screen";
+        screen.style.cssText = "min-height:100vh; display:flex; flex-direction:column; align-items:center; justify-content:center; padding:24px; text-align:center; color:#1C1C1E;";
+        screen.innerHTML = `
+          <div style="width:64px; height:64px; border-radius:16px; background:#FFCC00; display:flex; align-items:center; justify-content:center; font-size:32px; margin-bottom:20px; box-shadow:0 4px 12px rgba(0,0,0,0.08);">🎂</div>
+          <h1 style="font-size:20px; font-weight:600; margin:0 0 8px;">Chargement de l’application Birthdays...</h1>
+          <p style="font-size:15px; color:#6E6E73; max-width:300px; margin:0 0 24px; line-height:1.4;">
+            Ouverture de la liste d’anniversaires partagée sur votre iPhone.
+          </p>
+          <a href="${appUrl}" style="display:inline-block; background:#007AFF; color:#FFF; text-decoration:none; font-weight:600; font-size:16px; padding:12px 24px; border-radius:12px;">
+            Ouvrir dans Birthdays
+          </a>
+        `;
+        document.body.prepend(screen);
+
+        // Déclencher automatiquement l ouverture de l app iOS
+        window.location.href = appUrl;
       });
     })();
+
 
     const SUPABASE_URL = "https://fjxtckuxjvzrucuizdav.supabase.co";
     const SUPABASE_KEY = "sb_publishable_x4uBjmyO8UIL9xZt6StCRQ_QmZXx_tg";
