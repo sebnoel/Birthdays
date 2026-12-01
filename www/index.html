@@ -1101,6 +1101,19 @@
       switchTab("home");
     }
 
+    function parseSheetBuffer(buffer, isCsvText) {
+      if (isCsvText) {
+        var text = new TextDecoder("utf-8").decode(buffer);
+        if (text.charCodeAt(0) === 0xFEFF) text = text.slice(1);
+        var firstLine = text.split("\n")[0] || "";
+        var sep = (firstLine.split(";").length > firstLine.split(",").length) ? ";" : ",";
+        var wb = XLSX.read(text, { type: "string", FS: sep, raw: false });
+        return XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { header: 1, defval: "" });
+      }
+      var workbook = XLSX.read(buffer, { type: "array", cellDates: true });
+      return XLSX.utils.sheet_to_json(workbook.Sheets[workbook.SheetNames[0]], { header: 1, defval: "" });
+    }
+
     async function importFromUrl() {
       const rawUrl = document.getElementById("sheetUrl").value.trim();
       if (!rawUrl) return alert("Veuillez coller un lien Google Sheets ou OneDrive.");
@@ -1109,12 +1122,12 @@
         const res = await fetch(downloadUrl);
         if (!res.ok) throw new Error("Accès refusé. Vérifie que le fichier est partagé en lecture publique.");
         const buffer = await res.arrayBuffer();
-        const firstBytes = new TextDecoder().decode(buffer.slice(0, 100)).trim();
-        if (firstBytes.startsWith("<!DOCTYPE html") || firstBytes.startsWith("<html")) {
-          throw new Error("Fichier privé : active le partage « Toute personne disposant du lien ».");
+        const preview = new TextDecoder("utf-8").decode(buffer.slice(0, 200)).trim().toLowerCase();
+        if (preview.startsWith("<!doctype html") || preview.startsWith("<html")) {
+          throw new Error("Feuille privée : dans Google Sheets, clique sur Partager → Tous les utilisateurs disposant du lien.");
         }
-        const workbook = XLSX.read(buffer, { type: "array", cellDates: true });
-        const rows = XLSX.utils.sheet_to_json(workbook.Sheets[workbook.SheetNames[0]], { header: 1, defval: "" });
+        const isCsv = downloadUrl.includes("format=csv");
+        const rows = parseSheetBuffer(buffer, isCsv);
         await processWorkbookRows(rows);
       } catch (err) {
         alert(err.message);
@@ -1126,8 +1139,8 @@
       if (!file) return;
       try {
         const buffer = await file.arrayBuffer();
-        const workbook = XLSX.read(buffer, { type: "array", cellDates: true });
-        const rows = XLSX.utils.sheet_to_json(workbook.Sheets[workbook.SheetNames[0]], { header: 1, defval: "" });
+        const isCsv = file.name.toLowerCase().endsWith(".csv");
+        const rows = parseSheetBuffer(buffer, isCsv);
         await processWorkbookRows(rows);
       } catch (err) {
         alert("Erreur de lecture du fichier : " + err.message);
@@ -1191,84 +1204,11 @@
   }, 800);
 </script>
 <script id="supabase-apple-sync">
-  window.SUPABASE_URL = "https://fjxtckuxjvzrucuizdav.supabase.co";
-  window.SUPABASE_KEY = "sb_publishable_x4uBjmyO8UIL9xZt6StCRQ_QmZXx_tg";
-  window.sb = null;
-  try {
-    if (window.supabase) {
-      window.sb = window.supabase.createClient(window.SUPABASE_URL, window.SUPABASE_KEY);
-    }
-  } catch (e) {
-    console.warn("Supabase init:", e);
-  }
-
-  var isSyncingCloud = false;
-  var origSetItem = localStorage.setItem.bind(localStorage);
-
-  function detectContactsStorageKey() {
-    for (var i = 0; i < localStorage.length; i++) {
-      var k = localStorage.key(i);
-      if (!k || k.startsWith("sb-") || k.startsWith("bday_")) continue;
-      try {
-        var val = JSON.parse(localStorage.getItem(k));
-        if (Array.isArray(val) && (val.length === 0 || (val[0] && (val[0].name || val[0].firstName || val[0].prenom || val[0].date)))) {
-          return k;
-        }
-      } catch (e) {}
-    }
-    return "birthdays_contacts";
-  }
-
-  async function ensureSupabaseSession() {
-    if (!window.sb) return null;
-    try {
-      var res = await window.sb.auth.getSession();
-      if (res.data && res.data.session && res.data.session.user) return res.data.session.user;
-      var anon = await window.sb.auth.signInAnonymously();
-      return (anon.data && anon.data.user) ? anon.data.user : null;
-    } catch (e) { return null; }
-  }
-
-  async function pullFromSupabase(user) {
-    if (!window.sb || !user) return;
-    var res = await window.sb.from("birthdays").select("contacts").eq("user_id", user.id).maybeSingle();
-    if (res.error || !res.data || !Array.isArray(res.data.contacts)) return;
-    var key = detectContactsStorageKey();
-    var localList = JSON.parse(localStorage.getItem(key) || "[]");
-    if (res.data.contacts.length > 0 && localList.length === 0) {
-      isSyncingCloud = true;
-      origSetItem(key, JSON.stringify(res.data.contacts));
-      isSyncingCloud = false;
-      if (typeof render === "function") render();
-      else if (typeof init === "function") init();
-    }
-  }
-
-  async function pushToSupabase() {
-    if (!window.sb || isSyncingCloud) return;
-    var user = await ensureSupabaseSession();
-    if (!user) return;
-    var key = detectContactsStorageKey();
-    var contacts = [];
-    try { contacts = JSON.parse(localStorage.getItem(key) || "[]"); } catch (e) {}
-    await window.sb.from("birthdays").upsert({
-      user_id: user.id,
-      contacts: contacts,
-      updated_at: new Date().toISOString()
-    }, { onConflict: "user_id" });
-  }
-
-  localStorage.setItem = function(k, v) {
-    origSetItem(k, v);
-    if (!k.startsWith("sb-") && !k.startsWith("bday_") && !isSyncingCloud) {
-      clearTimeout(window.__sbPushTimer);
-      window.__sbPushTimer = setTimeout(pushToSupabase, 600);
-    }
-  };
-
   window.dismissAppleLinkModal = function() {
     var chk = document.getElementById("chkDontRemindApple");
-    if (chk && chk.checked) origSetItem("bday_dont_remind_apple", "true");
+    if (chk && chk.checked) {
+      localStorage.setItem("bday_dont_remind_apple", "true");
+    }
     var m = document.getElementById("appleLinkModal");
     if (m) m.style.display = "none";
   };
@@ -1277,13 +1217,14 @@
     try {
       var AppleSignIn = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.SignInWithApple;
       if (!AppleSignIn) {
-        alert("Plugin Sign in with Apple non detecte.");
+        alert("Plugin Sign in with Apple non détecté.");
         return;
       }
-      if (!window.sb) {
-        alert("Client Supabase non initialise.");
-        return;
-      }
+
+      var sessionRes = await db.auth.getSession();
+      var prevUser = sessionRes.data && sessionRes.data.session && sessionRes.data.session.user;
+      var anonUserId = (prevUser && prevUser.is_anonymous) ? prevUser.id : null;
+      var localRows = Array.isArray(allBirthdays) ? allBirthdays.slice() : [];
 
       var rawNonce = crypto.randomUUID();
       var hashBuf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(rawNonce));
@@ -1293,7 +1234,7 @@
 
       var res = await AppleSignIn.authorize({
         clientId: "com.sebnoel.birthdays",
-        redirectURI: window.SUPABASE_URL + "/auth/v1/callback",
+        redirectURI: "https://fjxtckuxjvzrucuizdav.supabase.co/auth/v1/callback",
         scopes: "email name",
         state: crypto.randomUUID(),
         nonce: hashedNonce
@@ -1302,47 +1243,41 @@
       var idToken = res && res.response && res.response.identityToken;
       if (!idToken) throw new Error("Jeton Apple manquant");
 
-      var key = detectContactsStorageKey();
-      var localBefore = JSON.parse(localStorage.getItem(key) || "[]");
-
-      var authRes = await window.sb.auth.signInWithIdToken({
+      var authRes = await db.auth.signInWithIdToken({
         provider: "apple",
         token: idToken,
         nonce: rawNonce
       });
       if (authRes.error) throw authRes.error;
 
-      origSetItem("bday_apple_linked", "true");
+      var appleUserId = authRes.data.user.id;
+      localStorage.setItem("bday_apple_linked", "true");
       var m = document.getElementById("appleLinkModal");
       if (m) m.style.display = "none";
 
-      var existingRes = await window.sb.from("birthdays").select("contacts").eq("user_id", authRes.data.user.id).maybeSingle();
-      var cloudContacts = (existingRes.data && Array.isArray(existingRes.data.contacts)) ? existingRes.data.contacts : [];
-      var merged = cloudContacts.length > 0 ? cloudContacts : localBefore;
-
-      if (merged.length > 0) {
-        isSyncingCloud = true;
-        origSetItem(key, JSON.stringify(merged));
-        isSyncingCloud = false;
-        await pushToSupabase();
-        if (typeof render === "function") render();
-        else if (typeof init === "function") init();
+      if (anonUserId && anonUserId !== appleUserId && localRows.length > 0) {
+        var rowsToInsert = localRows.map(function(b) {
+          return {
+            user_id: appleUserId,
+            first_name: b.first_name,
+            last_name: b.last_name || "",
+            birth_day: b.birth_day,
+            birth_month: b.birth_month,
+            birth_year: b.birth_year || null,
+            group_name: b.group_name || "Général"
+          };
+        });
+        await db.from("birthdays").insert(rowsToInsert);
       }
-      alert("Compte Apple lie ! Vos anniversaires sont desormais sauvegardes.");
+
+      await loadBirthdays();
+      alert("Compte Apple lié ! Vos anniversaires sont désormais sauvegardés.");
     } catch (e) {
       if (e && e.message && !/cancel|1001/i.test(e.message)) {
         alert("Erreur Apple : " + e.message);
       }
     }
   };
-
-  setTimeout(async function() {
-    var user = await ensureSupabaseSession();
-    if (user) {
-      if (user.is_anonymous === false) origSetItem("bday_apple_linked", "true");
-      await pullFromSupabase(user);
-    }
-  }, 1500);
 </script>
 </body>
 </html>
