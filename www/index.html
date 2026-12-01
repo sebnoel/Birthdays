@@ -481,14 +481,14 @@
       window.addEventListener("DOMContentLoaded", () => {
         const screen = document.createElement("div");
         screen.id = "birthdays-redirect-screen";
-        screen.style.cssText = "min-height:100vh; display:flex; flex-direction:column; align-items:center; justify-content:flex-start; padding:14vh 24px 24px; text-align:center; color:#1C1C1E;";
+        screen.style.cssText = "min-height:100vh; display:flex; flex-direction:column; align-items:center; justify-content:flex-start; padding:8vh 24px 24px; text-align:center; color:#1C1C1E;";
         screen.innerHTML = `
           <div style="width:64px; height:64px; border-radius:16px; background:#FFCC00; display:flex; align-items:center; justify-content:center; font-size:32px; margin-bottom:20px; box-shadow:0 4px 12px rgba(0,0,0,0.08);">🎂</div>
           <h1 style="font-size:20px; font-weight:600; margin:0 0 8px;">Chargement de l’application Birthdays...</h1>
           <p style="font-size:15px; color:#6E6E73; max-width:300px; margin:0 0 24px; line-height:1.4;">
             Ouverture de la liste d’anniversaires partagée sur votre iPhone.
           </p>
-          <a href="${appUrl}" style="display:inline-block; background:#007AFF; color:#FFF; text-decoration:none; font-weight:600; font-size:16px; padding:12px 24px; border-radius:12px;">
+          <a id="birthdays-manual-open" href="${appUrl}" style="display:none; background:#007AFF; color:#FFF; text-decoration:none; font-weight:600; font-size:16px; padding:12px 24px; border-radius:12px;">
             Ouvrir dans Birthdays
           </a>
         `;
@@ -496,6 +496,10 @@
 
         // Déclencher automatiquement l ouverture de l app iOS
         window.location.href = appUrl;
+        setTimeout(() => {
+          const btn = document.getElementById("birthdays-manual-open");
+          if (btn) btn.style.display = "inline-block";
+        }, 1500);
       });
     })();
 
