@@ -396,11 +396,6 @@
       <button onclick="importFromUrl()" style="margin-bottom:10px;">Importer depuis le lien</button>
       <input type="file" id="localFile" accept=".xlsx,.xls,.csv" style="display:none" onchange="importFromLocalFile(event)" />
       <button class="secondary" onclick="document.getElementById('localFile').click()">Choisir un fichier (.xlsx, .csv)</button>
-      <input type="file" id="fbFile" accept=".ics,.json" style="display:none" onchange="importFromFacebookFile(event)" />
-      <button class="secondary" style="margin-top:8px;" onclick="document.getElementById('fbFile').click()">Importer depuis Facebook (.ics, .json)</button>
-      <p style="font-size:12px; color:var(--muted); margin:6px 0 0;">
-        Sur Facebook (ordinateur) : <em>Événements → Anniversaires → Exporter</em> (.ics) ou <em>Télécharger vos informations</em> (.json).
-      </p>
     </div>
 
     <div class="section-title">Exporter & Partager</div>
@@ -456,22 +451,6 @@
         </div>
         <button onclick="saveBirthday()">Enregistrer</button>
       </div>
-    </div>
-  </div>
-
-  <!-- MODALE DE SÉLECTION IMPORT FACEBOOK -->
-  <div class="modal-backdrop" id="fbModal" onclick="if(event.target===this) closeFbModal()">
-    <div class="modal-sheet" style="max-height:85vh; display:flex; flex-direction:column;">
-      <div class="modal-header">
-        <h2>Import Facebook</h2>
-        <button class="secondary" style="width:auto; padding:6px 12px;" onclick="closeFbModal()">Fermer</button>
-      </div>
-      <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:10px;">
-        <button class="secondary" style="width:auto; padding:7px 12px; font-size:13px;" onclick="toggleAllFbCandidates()">Tout cocher / décocher</button>
-        <input id="fbTargetGroup" value="Facebook" placeholder="Groupe cible" style="max-width:160px; padding:7px 10px; font-size:13px;" />
-      </div>
-      <div id="fbCandidateList" style="overflow-y:auto; flex:1; border-top:1px solid var(--border); border-bottom:1px solid var(--border); margin-bottom:12px;"></div>
-      <button id="fbConfirmBtn" onclick="confirmFacebookImport()">Importer la sélection (0)</button>
     </div>
   </div>
 
@@ -1117,164 +1096,6 @@
       } finally {
         event.target.value = "";
       }
-    }
-
-    let fbCandidates = [];
-
-    function closeFbModal() {
-      document.getElementById("fbModal").style.display = "none";
-      fbCandidates = [];
-    }
-
-    function updateFbConfirmLabel() {
-      const count = fbCandidates.filter(c => c.selected).length;
-      document.getElementById("fbConfirmBtn").textContent = `Importer la sélection (${count})`;
-    }
-
-    function toggleAllFbCandidates() {
-      const selectable = fbCandidates.filter(c => !c.isDuplicate);
-      const allChecked = selectable.length > 0 && selectable.every(c => c.selected);
-      selectable.forEach(c => { c.selected = !allChecked; });
-      renderFbCandidateList();
-    }
-
-    function renderFbCandidateList() {
-      const container = document.getElementById("fbCandidateList");
-      container.innerHTML = "";
-      fbCandidates.forEach((c, idx) => {
-        const row = document.createElement("div");
-        row.style.cssText = "display:flex; align-items:center; justify-content:space-between; padding:10px 4px; border-bottom:1px solid var(--border); gap:10px; opacity:" + (c.isDuplicate ? "0.5" : "1");
-
-        const left = document.createElement("label");
-        left.style.cssText = "display:flex; align-items:center; gap:10px; flex:1; cursor:pointer; min-width:0;";
-
-        const cb = document.createElement("input");
-        cb.type = "checkbox";
-        cb.checked = c.selected;
-        cb.disabled = c.isDuplicate;
-        cb.style.cssText = "width:20px; height:20px; flex-shrink:0; accent-color:var(--primary);";
-        cb.onchange = () => {
-          fbCandidates[idx].selected = cb.checked;
-          updateFbConfirmLabel();
-        };
-
-        const dateStr = `${String(c.birth_day).padStart(2, "0")}/${String(c.birth_month).padStart(2, "0")}${c.birth_year ? "/" + c.birth_year : ""}`;
-        const info = document.createElement("div");
-        info.style.cssText = "min-width:0; overflow:hidden;";
-        info.innerHTML = `
-          <div style="font-weight:600; font-size:15px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${c.first_name} ${c.last_name}</div>
-          <div style="font-size:12px; color:var(--muted);">${dateStr}${c.isDuplicate ? " • Déjà enregistré" : ""}</div>
-        `;
-
-        left.appendChild(cb);
-        left.appendChild(info);
-        row.appendChild(left);
-        container.appendChild(row);
-      });
-      updateFbConfirmLabel();
-    }
-
-    function splitFullName(fullName) {
-      const clean = (fullName || "").replace(/^Anniversaire de\s+/i, "").replace(/s birthday$/i, "").replace(/’s birthday$/i, "").trim();
-      const parts = clean.split(/\s+/);
-      if (parts.length === 1) return { first_name: parts[0], last_name: "" };
-      return { first_name: parts[0], last_name: parts.slice(1).join(" ") };
-    }
-
-    function parseFacebookIcs(text) {
-      const unfolded = text.replace(/\r?\n[ \t]/g, "");
-      const events = unfolded.split("BEGIN:VEVENT").slice(1);
-      const results = [];
-      for (const ev of events) {
-        const sumMatch = ev.match(/SUMMARY(?:;[^:]*)?:(.+)/);
-        const dtMatch = ev.match(/DTSTART(?:;[^:]*)?:(\d{4})(\d{2})(\d{2})/);
-        if (!sumMatch || !dtMatch) continue;
-        const { first_name, last_name } = splitFullName(sumMatch[1].trim());
-        const birth_month = parseInt(dtMatch[2], 10);
-        const birth_day = parseInt(dtMatch[3], 10);
-        if (first_name && birth_day >= 1 && birth_day <= 31 && birth_month >= 1 && birth_month <= 12) {
-          results.push({ first_name, last_name, birth_day, birth_month, birth_year: null });
-        }
-      }
-      return results;
-    }
-
-    function parseFacebookJson(text) {
-      const parsed = JSON.parse(text);
-      const list = Array.isArray(parsed) ? parsed : (parsed.friends_v2 || parsed.friends || parsed.birthdays || []);
-      const results = [];
-      for (const item of list) {
-        if (!item.name) continue;
-        const { first_name, last_name } = splitFullName(item.name);
-        if (item.birth_day && item.birth_month) {
-          results.push({ first_name, last_name, birth_day: item.birth_day, birth_month: item.birth_month, birth_year: item.birth_year || null });
-        } else if (item.birthday) {
-          const d = parseFlexibleDate(String(item.birthday));
-          if (d) results.push({ first_name, last_name, ...d });
-        }
-      }
-      return results;
-    }
-
-    async function importFromFacebookFile(event) {
-      const file = event.target.files[0];
-      if (!file) return;
-      try {
-        const text = await file.text();
-        const rawList = file.name.toLowerCase().endsWith(".json")
-          ? parseFacebookJson(text)
-          : parseFacebookIcs(text);
-
-        if (!rawList.length) {
-          return alert("Aucun anniversaire trouvé dans ce fichier Facebook.");
-        }
-
-        const existingKeys = new Set(
-          allBirthdays.map(r => makeDuplicateKey(r.first_name, r.last_name, r.birth_day, r.birth_month, r.birth_year))
-        );
-
-        fbCandidates = rawList
-          .map(item => {
-            const key = makeDuplicateKey(item.first_name, item.last_name, item.birth_day, item.birth_month, item.birth_year);
-            const isDuplicate = existingKeys.has(key);
-            return { ...item, isDuplicate, selected: !isDuplicate };
-          })
-          .sort((a, b) => a.first_name.localeCompare(b.first_name, "fr"));
-
-        document.getElementById("fbTargetGroup").value = "Facebook";
-        renderFbCandidateList();
-        document.getElementById("fbModal").style.display = "flex";
-      } catch (err) {
-        alert("Erreur lors de la lecture du fichier Facebook : " + err.message);
-      } finally {
-        event.target.value = "";
-      }
-    }
-
-    async function confirmFacebookImport() {
-      const chosen = fbCandidates.filter(c => c.selected && !c.isDuplicate);
-      if (!chosen.length) return alert("Coche au moins un anniversaire à importer.");
-
-      const group_name = document.getElementById("fbTargetGroup").value.trim() || "Facebook";
-      const { data: { user } } = await db.auth.getUser();
-
-      const payload = chosen.map(c => ({
-        user_id: user.id,
-        first_name: c.first_name,
-        last_name: c.last_name,
-        birth_day: c.birth_day,
-        birth_month: c.birth_month,
-        birth_year: c.birth_year,
-        group_name
-      }));
-
-      const { error } = await db.from("birthdays").insert(payload);
-      if (error) return alert(error.message);
-
-      closeFbModal();
-      alert(`${payload.length} anniversaire(s) Facebook importé(s) !`);
-      await loadBirthdays();
-      switchTab("home");
     }
 
     init();
