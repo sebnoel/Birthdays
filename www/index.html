@@ -1138,5 +1138,198 @@
 
     init();
   </script>
+
+
+
+<div id="appleLinkModal" style="display:none; position:fixed; top:0; left:0; width:100vw; height:100vh; background:rgba(0,0,0,0.55); z-index:2147483647; align-items:center; justify-content:center; padding:20px; box-sizing:border-box;">
+  <div style="background:#FFF; border-radius:20px; max-width:340px; width:100%; padding:24px; text-align:center; box-shadow:0 12px 32px rgba(0,0,0,0.25); font-family:-apple-system,BlinkMacSystemFont,sans-serif;">
+    <div style="width:56px; height:56px; border-radius:14px; background:#FFCC00; display:flex; align-items:center; justify-content:center; font-size:28px; margin:0 auto 14px;">🎂</div>
+    <h3 id="appleModalTitle" style="margin:0 0 8px; font-size:19px; font-weight:700; color:#1C1C1E;">Sauvegardez vos anniversaires</h3>
+    <p style="margin:0 0 18px; font-size:14px; color:#6E6E73; line-height:1.45;">
+      Liez votre identifiant Apple pour retrouver vos contacts si vous changez d’iPhone.
+    </p>
+    <button onclick="linkAccountWithApple()" style="width:100%; background:#000; color:#FFF; border:none; border-radius:12px; padding:13px 16px; font-size:15px; font-weight:600; display:flex; align-items:center; justify-content:center; gap:8px;">
+      <span></span> <span>Continuer avec Apple</span>
+    </button>
+    <label id="appleDontRemindRow" style="display:none; align-items:center; justify-content:center; gap:8px; margin-top:14px; font-size:13px; color:#6E6E73;">
+      <input type="checkbox" id="chkDontRemindApple" style="width:16px; height:16px;" />
+      <span>Ne me le rappelle plus</span>
+    </label>
+    <button onclick="dismissAppleLinkModal()" style="margin-top:12px; background:transparent; border:none; color:#8E8E93; font-size:14px; font-weight:500; padding:8px;">
+      Plus tard
+    </button>
+  </div>
+</div>
+<script id="supabase-apple-sync">
+  const SUPABASE_URL = "https://fjxtckuxjvzrucuizdav.supabase.co";
+  const SUPABASE_KEY = "sb_publishable_x4uBjmyO8UIL9xZt6StCRQ_QmZXx_tg";
+  let sb = null;
+  try {
+    if (window.supabase) sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+  } catch (e) { console.warn("[Birthdays] Init Supabase:", e); }
+
+  const SEVEN_DAYS_MS = 7 * 24 * 60 * 60 * 1000;
+  let isSyncingCloud = false;
+
+  function detectContactsStorageKey() {
+    for (let i = 0; i < localStorage.length; i++) {
+      const k = localStorage.key(i);
+      if (!k || k.startsWith("sb-") || k.startsWith("bday_")) continue;
+      try {
+        const val = JSON.parse(localStorage.getItem(k));
+        if (Array.isArray(val) && (val.length === 0 || (val[0] && (val[0].name || val[0].firstName || val[0].prenom || val[0].date)))) {
+          return k;
+        }
+      } catch (e) {}
+    }
+    return "birthdays_contacts";
+  }
+
+  async function ensureSupabaseSession() {
+    if (!sb) return null;
+    const { data: { session } } = await sb.auth.getSession();
+    if (session && session.user) return session.user;
+    const { data, error } = await sb.auth.signInAnonymously();
+    if (error) { console.warn("[Birthdays] Erreur session anonyme:", error.message); return null; }
+    return data.user;
+  }
+
+  async function pullFromSupabase(user) {
+    if (!sb || !user) return;
+    const { data, error } = await sb.from("birthdays").select("contacts").eq("user_id", user.id).maybeSingle();
+    if (error || !data || !Array.isArray(data.contacts)) return;
+    const key = detectContactsStorageKey();
+    const localList = JSON.parse(localStorage.getItem(key) || "[]");
+    if (data.contacts.length > 0 && localList.length === 0) {
+      isSyncingCloud = true;
+      localStorage.setItem(key, JSON.stringify(data.contacts));
+      isSyncingCloud = false;
+      if (typeof render === "function") render();
+      else if (typeof init === "function") init();
+    }
+  }
+
+  async function pushToSupabase() {
+    if (!sb || isSyncingCloud) return;
+    const user = await ensureSupabaseSession();
+    if (!user) return;
+    const key = detectContactsStorageKey();
+    let contacts = [];
+    try { contacts = JSON.parse(localStorage.getItem(key) || "[]"); } catch (e) {}
+    await sb.from("birthdays").upsert({
+      user_id: user.id,
+      contacts: contacts,
+      updated_at: new Date().toISOString()
+    }, { onConflict: "user_id" });
+  }
+
+  const origSetItem = localStorage.setItem.bind(localStorage);
+  localStorage.setItem = function(k, v) {
+    origSetItem(k, v);
+    if (!k.startsWith("sb-") && !k.startsWith("bday_") && !isSyncingCloud) {
+      clearTimeout(window.__sbPushTimer);
+      window.__sbPushTimer = setTimeout(pushToSupabase, 600);
+    }
+  };
+
+  function checkAppleLinkPrompt(user) {
+    if (user && user.is_anonymous === false) return;
+    if (localStorage.getItem("bday_dont_remind_apple") === "true") return;
+
+    const firstLaunch = localStorage.getItem("bday_first_launch_at");
+    const now = Date.now();
+    const modal = document.getElementById("appleLinkModal");
+    const dontRemindRow = document.getElementById("appleDontRemindRow");
+    const titleEl = document.getElementById("appleModalTitle");
+    if (!modal) return;
+
+    if (!firstLaunch) {
+      // J+0 : Premier lancement
+      origSetItem("bday_first_launch_at", String(now));
+      if (dontRemindRow) dontRemindRow.style.display = "none";
+      modal.style.setProperty("display", "flex", "important");
+      return;
+    }
+
+    const elapsed = now - Number(firstLaunch);
+    const reminded7d = localStorage.getItem("bday_reminded_7d") === "true";
+    if (elapsed >= SEVEN_DAYS_MS && !reminded7d) {
+      // J+7 : Rappel unique avec case "Ne me le rappelle plus"
+      origSetItem("bday_reminded_7d", "true");
+      if (titleEl) titleEl.textContent = "N’oubliez pas de sauvegarder vos données";
+      if (dontRemindRow) dontRemindRow.style.display = "flex";
+      modal.style.setProperty("display", "flex", "important");
+    }
+  }
+
+  window.dismissAppleLinkModal = function() {
+    var chk = document.getElementById("chkDontRemindApple");
+    if (chk && chk.checked) {
+      origSetItem("bday_dont_remind_apple", "true");
+    }
+    document.getElementById("appleLinkModal").style.display = "none";
+  };
+
+  window.linkAccountWithApple = async function() {
+    try {
+      var AppleSignIn = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.SignInWithApple;
+      if (!AppleSignIn) { alert("Sign in with Apple requis sur iOS."); return; }
+      if (!sb) { alert("Connexion Supabase indisponible."); return; }
+
+      var rawNonce = crypto.randomUUID();
+      var hashBuf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(rawNonce));
+      var hashedNonce = Array.from(new Uint8Array(hashBuf)).map(function(b){ return b.toString(16).padStart(2,"0"); }).join("");
+
+      var res = await AppleSignIn.authorize({
+        clientId: "com.sebnoel.birthdays",
+        redirectURI: SUPABASE_URL + "/auth/v1/callback",
+        scopes: "email name",
+        state: crypto.randomUUID(),
+        nonce: hashedNonce
+      });
+
+      var idToken = res && res.response && res.response.identityToken;
+      if (!idToken) throw new Error("Jeton Apple manquant");
+
+      var key = detectContactsStorageKey();
+      var localBefore = JSON.parse(localStorage.getItem(key) || "[]");
+
+      var authRes = await sb.auth.signInWithIdToken({
+        provider: "apple",
+        token: idToken,
+        nonce: rawNonce
+      });
+      if (authRes.error) throw authRes.error;
+
+      document.getElementById("appleLinkModal").style.display = "none";
+
+      var existingRes = await sb.from("birthdays").select("contacts").eq("user_id", authRes.data.user.id).maybeSingle();
+      var cloudContacts = (existingRes.data && Array.isArray(existingRes.data.contacts)) ? existingRes.data.contacts : [];
+      var merged = cloudContacts.length > 0 ? cloudContacts : localBefore;
+
+      if (merged.length > 0) {
+        isSyncingCloud = true;
+        origSetItem(key, JSON.stringify(merged));
+        isSyncingCloud = false;
+        await pushToSupabase();
+        if (typeof render === "function") render();
+        else if (typeof init === "function") init();
+      }
+      alert("Compte Apple lié ! Vos anniversaires sont désormais sauvegardés.");
+    } catch (e) {
+      if (e && e.message && !/cancel|1001/i.test(e.message)) {
+        alert("Erreur lors de la liaison Apple : " + e.message);
+      }
+    }
+  };
+
+  setTimeout(async function() {
+    var user = await ensureSupabaseSession();
+    if (user) {
+      await pullFromSupabase(user);
+    }
+    checkAppleLinkPrompt(user);
+  }, 800);
+</script>
 </body>
 </html>
