@@ -69,11 +69,78 @@
 
     .widget-preview {
       background: var(--widget-bg);
+      color: var(--widget-text, #1c1c1e);
       border-radius: 16px;
       padding: 6px 12px;
       margin-bottom: 12px;
       box-shadow: 0 2px 6px rgba(0, 0, 0, 0.05);
       --name-col: 90px;
+      --widget-sep: rgba(0, 122, 255, 0.35);
+      --widget-past: #6b7280;
+      --widget-today-bg: #fde047;
+      --widget-today-text: #713f12;
+      --widget-today-border: #eab308;
+      transition: background 0.2s ease, color 0.2s ease;
+    }
+    .widget-preview[data-theme="yellow"] {
+      --widget-bg: #fef9c3;
+      --widget-text: #1c1c1e;
+    }
+    .widget-preview[data-theme="blue"] {
+      --widget-bg: #e0f2fe;
+      --widget-text: #0c4a6e;
+      --widget-sep: rgba(2, 132, 199, 0.28);
+      --widget-past: #0369a1;
+      --widget-today-bg: #bae6fd;
+      --widget-today-text: #0c4a6e;
+      --widget-today-border: #0284c7;
+    }
+    .widget-preview[data-theme="mint"] {
+      --widget-bg: #dcfce7;
+      --widget-text: #14532d;
+      --widget-sep: rgba(22, 163, 74, 0.28);
+      --widget-past: #15803d;
+      --widget-today-bg: #bbf7d0;
+      --widget-today-text: #14532d;
+      --widget-today-border: #16a34a;
+    }
+    .widget-preview[data-theme="lavender"] {
+      --widget-bg: #f3e8ff;
+      --widget-text: #581c87;
+      --widget-sep: rgba(147, 51, 234, 0.25);
+      --widget-past: #7e22ce;
+      --widget-today-bg: #e9d5ff;
+      --widget-today-text: #581c87;
+      --widget-today-border: #9333ea;
+    }
+    .widget-preview[data-theme="dark"] {
+      --widget-bg: #1c1c1e;
+      --widget-text: #f2f2f7;
+      --widget-sep: rgba(255, 255, 255, 0.16);
+      --widget-past: #98989d;
+      --widget-today-bg: #3a3000;
+      --widget-today-text: #ffd60a;
+      --widget-today-border: #ffd60a;
+    }
+    .widget-preview[data-theme="system"] {
+      --widget-bg: #ffffff;
+      --widget-text: #1c1c1e;
+      --widget-sep: rgba(60, 60, 67, 0.18);
+      --widget-past: #8e8e93;
+      --widget-today-bg: #eef6ff;
+      --widget-today-text: #007aff;
+      --widget-today-border: #007aff;
+    }
+    @media (prefers-color-scheme: dark) {
+      .widget-preview[data-theme="system"] {
+        --widget-bg: #1c1c1e;
+        --widget-text: #f2f2f7;
+        --widget-sep: rgba(255, 255, 255, 0.16);
+        --widget-past: #98989d;
+        --widget-today-bg: #0a2540;
+        --widget-today-text: #60a5fa;
+        --widget-today-border: #3b82f6;
+      }
     }
     .w-row {
       display: grid;
@@ -87,16 +154,16 @@
     }
     .w-sep {
       height: 1px;
-      background: rgba(0, 122, 255, 0.35);
+      background: var(--widget-sep);
       margin: 0 6px;
     }
-    .w-past { color: #6b7280; font-style: italic; font-size: 13px; }
+    .w-past { color: var(--widget-past); font-style: italic; font-size: 13px; }
     .w-next { font-weight: 700; }
     .w-today {
       font-weight: 800;
-      background: #fde047;
-      color: #713f12;
-      border: 1.5px solid #eab308;
+      background: var(--widget-today-bg);
+      color: var(--widget-today-text);
+      border: 1.5px solid var(--widget-today-border);
       border-radius: 8px;
       margin: 2px 0;
       padding: 4px 6px;
@@ -225,6 +292,7 @@
       flex-shrink: 0;
     }
     .badge.today { background: #dcfce7; color: #15803d; }
+    .badge.passed { background: #f2f2f7; color: #6e6e73; }
     .del-btn {
       width: 30px;
       height: 30px;
@@ -341,6 +409,12 @@
 
     <div class="tabs-bar">
       <div class="tabs" id="groupTabs"></div>
+      <select id="sortSelect" onchange="changeSortOrder()" aria-label="Trier par" style="width:auto; flex-shrink:0; padding:6px 10px; border-radius:18px; font-size:12px; font-weight:600; background:#fff; border:1px solid var(--border); color:var(--text);">
+        <option value="upcoming">Tri : Date</option>
+        <option value="first_name">Tri : Prénom</option>
+        <option value="last_name">Tri : Nom</option>
+        <option value="age">Tri : Âge</option>
+      </select>
     </div>
 
     <div class="card" id="birthdayList"></div>
@@ -351,34 +425,19 @@
       <h1>Réglages</h1>
     </div>
 
-    <div class="section-title">Sauvegarde & Synchronisation</div>
-    <div class="card">
-      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
-        <span style="font-size:15px; font-weight:500;">Compte Apple</span>
-        <span id="appleLinkStatusBadge" style="font-size:12px; font-weight:600; padding:4px 8px; border-radius:8px; background:#f2f2f7; color:#8e8e93;">Non lié</span>
-      </div>
-      <p id="appleLinkStatusDesc" style="font-size:13px; color:var(--muted); margin:0 0 12px; line-height:1.4;">
-        Liez votre identifiant Apple pour sauvegarder vos anniversaires dans le cloud et les restaurer sur un nouvel iPhone.
-      </p>
-      <button id="btnSettingsAppleLink" onclick="linkAccountWithApple()" style="background:#000; color:#fff; display:flex; align-items:center; justify-content:center; gap:8px;">
-        <span></span> <span id="btnSettingsAppleLabel">Lier ou restaurer avec Apple</span>
-      </button>
-    </div>
-
-    <div class="section-title">Notifications</div>
-    <div class="card">
-      <div class="setting-row">
-        <span style="font-size:15px; font-weight:500;">Rappel</span>
-        <select id="notifDay" onchange="saveNotifSettings()">
-          <option value="1">La veille</option>
-          <option value="0">Le jour même</option>
-        </select>
-        <input type="time" id="notifTime" value="09:00" onchange="saveNotifSettings()" />
-      </div>
-    </div>
-
     <div class="section-title">Widget</div>
     <div class="card">
+      <div class="setting-row" style="margin-bottom:10px;">
+        <span style="font-size:15px; font-weight:500;">Thème</span>
+        <select id="widgetTheme" onchange="saveWidgetSettings()" style="width:auto; max-width:65%; flex:none;">
+          <option value="system">Thème iOS (Clair / Sombre)</option>
+          <option value="yellow" selected>Jaune Notes</option>
+          <option value="blue">Bleu Apple</option>
+          <option value="mint">Vert Menthe</option>
+          <option value="lavender">Lavande</option>
+          <option value="dark">Graphite Sombre</option>
+        </select>
+      </div>
       <div class="setting-row" style="margin-bottom:10px;">
         <span style="font-size:15px; font-weight:500;">Nombre de lignes</span>
         <select id="widgetRowCount" onchange="saveWidgetSettings()" style="max-width:120px;">
@@ -410,9 +469,36 @@
       </details>
     </div>
 
-    <div class="section-title">Ajout manuel</div>
+    <div class="section-title">Notifications</div>
     <div class="card">
-      <button onclick="openAddModal()">+ Ajouter un anniversaire</button>
+      <div class="setting-row">
+        <span style="font-size:15px; font-weight:500;">Rappel</span>
+        <select id="notifDay" onchange="saveNotifSettings()">
+          <option value="1">La veille</option>
+          <option value="0">Le jour même</option>
+        </select>
+        <input type="time" id="notifTime" value="09:00" onchange="saveNotifSettings()" />
+      </div>
+    </div>
+
+    <div class="section-title">Sauvegarde & Synchronisation</div>
+    <div class="card">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+        <span style="font-size:15px; font-weight:500;">Compte Apple</span>
+        <span id="appleLinkStatusBadge" style="font-size:12px; font-weight:600; padding:4px 8px; border-radius:8px; background:#f2f2f7; color:#8e8e93;">Non lié</span>
+      </div>
+      <p id="appleLinkStatusDesc" style="font-size:13px; color:var(--muted); margin:0 0 12px; line-height:1.4;">
+        Liez votre identifiant Apple pour sauvegarder vos anniversaires dans le cloud et les restaurer sur un nouvel iPhone.
+      </p>
+      <button id="btnSettingsAppleLink" onclick="linkAccountWithApple()" style="background:#000; color:#fff; display:flex; align-items:center; justify-content:center; gap:8px;">
+        <span></span> <span id="btnSettingsAppleLabel">Lier ou restaurer avec Apple</span>
+      </button>
+    </div>
+
+    <div class="section-title">Exporter & Partager</div>
+    <div class="card">
+      <button class="secondary" onclick="exportToCsv()" style="margin-bottom:8px;">Exporter toute la liste (.csv)</button>
+      <button class="secondary" onclick="shareCurrentGroup()">Partager le groupe actif (<span id="activeGroupLabel">Tous</span>)</button>
     </div>
 
     <div class="section-title">Importer des anniversaires</div>
@@ -424,12 +510,6 @@
       <button onclick="importFromUrl()" style="margin-bottom:10px;">Importer depuis le lien</button>
       <input type="file" id="localFile" accept=".xlsx,.xls,.csv" style="display:none" onchange="importFromLocalFile(event)" />
       <button class="secondary" onclick="document.getElementById('localFile').click()">Choisir un fichier (.xlsx, .csv)</button>
-    </div>
-
-    <div class="section-title">Exporter & Partager</div>
-    <div class="card">
-      <button class="secondary" onclick="exportToCsv()" style="margin-bottom:8px;">Exporter toute la liste (.csv)</button>
-      <button class="secondary" onclick="shareCurrentGroup()">Partager le groupe actif (<span id="activeGroupLabel">Tous</span>)</button>
     </div>
   </div>
 
@@ -538,7 +618,16 @@
 
     let allBirthdays = [];
     let currentGroup = "Tous";
+    let currentSort = localStorage.getItem("bday_sort_order") || "upcoming";
     let selectedIds = new Set();
+
+    function changeSortOrder() {
+      const sel = document.getElementById("sortSelect");
+      if (!sel) return;
+      currentSort = sel.value;
+      localStorage.setItem("bday_sort_order", currentSort);
+      renderUI();
+    }
 
     function switchTab(tab) {
       document.getElementById("view-home").style.display = tab === "home" ? "block" : "none";
@@ -605,7 +694,8 @@
         notifDay: document.getElementById("notifDay").value,
         notifTime: document.getElementById("notifTime").value,
         widgetRowCount: document.getElementById("widgetRowCount").value,
-        widgetFirstRow: document.getElementById("widgetFirstRow").value
+        widgetFirstRow: document.getElementById("widgetFirstRow").value,
+        widgetTheme: document.getElementById("widgetTheme").value
       };
     }
 
@@ -640,6 +730,10 @@
           localStorage.setItem("widgetFirstRow", s.widgetFirstRow);
           document.getElementById("widgetFirstRow").value = s.widgetFirstRow;
         }
+        if (s.widgetTheme) {
+          localStorage.setItem("widgetTheme", s.widgetTheme);
+          document.getElementById("widgetTheme").value = s.widgetTheme;
+        }
       } catch (e) {}
     }
 
@@ -652,6 +746,11 @@
       if (savedRowCount) document.getElementById("widgetRowCount").value = savedRowCount;
       const savedFirstRow = localStorage.getItem("widgetFirstRow");
       if (savedFirstRow) document.getElementById("widgetFirstRow").value = savedFirstRow;
+      const savedTheme = localStorage.getItem("widgetTheme") || "yellow";
+      document.getElementById("widgetTheme").value = savedTheme;
+      document.getElementById("widgetPreview").dataset.theme = savedTheme;
+      const sortEl = document.getElementById("sortSelect");
+      if (sortEl) sortEl.value = currentSort;
 
       const { data: { session } } = await db.auth.getSession();
       if (!session) await db.auth.signInAnonymously();
@@ -731,6 +830,25 @@
       }
     }
 
+    function getCurrentAge(day, month, year) {
+      if (!year) return null;
+      const now = new Date();
+      let age = now.getFullYear() - Number(year);
+      const currentMonth = now.getMonth() + 1;
+      const currentDay = now.getDate();
+      if (currentMonth < Number(month) || (currentMonth === Number(month) && currentDay < Number(day))) {
+        age--;
+      }
+      return Math.max(0, age);
+    }
+
+    function hasBirthdayPassedThisYear(day, month) {
+      const now = new Date();
+      const currentMonth = now.getMonth() + 1;
+      const currentDay = now.getDate();
+      return currentMonth > Number(month) || (currentMonth === Number(month) && currentDay > Number(day));
+    }
+
     function getDaysUntil(day, month) {
       const now = new Date();
       const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
@@ -759,7 +877,30 @@
       const filtered = (currentGroup === "Tous"
         ? [...allBirthdays]
         : allBirthdays.filter(b => (b.group_name || "Général") === currentGroup)
-      ).sort((a, b) => getDaysUntil(a.birth_day, a.birth_month) - getDaysUntil(b.birth_day, b.birth_month));
+      ).sort((a, b) => {
+        if (currentSort === "first_name") {
+          return (a.first_name || "").localeCompare(b.first_name || "", "fr", { sensitivity: "base" })
+            || (a.last_name || "").localeCompare(b.last_name || "", "fr", { sensitivity: "base" });
+        }
+        if (currentSort === "last_name") {
+          const la = (a.last_name || "").trim();
+          const lb = (b.last_name || "").trim();
+          if (!la && !lb) return (a.first_name || "").localeCompare(b.first_name || "", "fr", { sensitivity: "base" });
+          if (!la) return 1;
+          if (!lb) return -1;
+          return la.localeCompare(lb, "fr", { sensitivity: "base" })
+            || (a.first_name || "").localeCompare(b.first_name || "", "fr", { sensitivity: "base" });
+        }
+        if (currentSort === "age") {
+          const ya = a.birth_year ? Number(a.birth_year) : null;
+          const yb = b.birth_year ? Number(b.birth_year) : null;
+          if (ya === null && yb === null) return getDaysUntil(a.birth_day, a.birth_month) - getDaysUntil(b.birth_day, b.birth_month);
+          if (ya === null) return 1;
+          if (yb === null) return -1;
+          return yb - ya || (b.birth_month - a.birth_month) || (b.birth_day - a.birth_day);
+        }
+        return getDaysUntil(a.birth_day, a.birth_month) - getDaysUntil(b.birth_day, b.birth_month);
+      });
 
       const listEl = document.getElementById("birthdayList");
       listEl.innerHTML = "";
@@ -771,8 +912,19 @@
 
       filtered.forEach(b => {
         const diff = getDaysUntil(b.birth_day, b.birth_month);
-        const badgeText = diff === 0 ? "Aujourd'hui" : diff === 1 ? "Demain" : `J-${diff}`;
-        const badgeClass = diff === 0 ? "badge today" : "badge";
+        let badgeText = diff === 0 ? "Aujourd'hui" : diff === 1 ? "Demain" : `J-${diff}`;
+        let badgeClass = diff === 0 ? "badge today" : "badge";
+        if (currentSort === "age") {
+          const age = getCurrentAge(b.birth_day, b.birth_month, b.birth_year);
+          const passed = hasBirthdayPassedThisYear(b.birth_day, b.birth_month);
+          if (age !== null) {
+            badgeText = passed ? `${age} ${age > 1 ? "ans" : "an"} ✓` : `${age} ${age > 1 ? "ans" : "an"}`;
+            badgeClass = diff === 0 ? "badge today" : (passed ? "badge passed" : "badge");
+          } else {
+            badgeText = passed ? "✓" : "—";
+            badgeClass = diff === 0 ? "badge today" : (passed ? "badge passed" : "badge");
+          }
+        }
         const dateStr = `${String(b.birth_day).padStart(2, "0")}/${String(b.birth_month).padStart(2, "0")}${b.birth_year ? "/" + b.birth_year : ""}`;
 
         const row = document.createElement("div");
@@ -821,6 +973,7 @@
     function saveWidgetSettings() {
       localStorage.setItem("widgetRowCount", document.getElementById("widgetRowCount").value);
       localStorage.setItem("widgetFirstRow", document.getElementById("widgetFirstRow").value);
+      localStorage.setItem("widgetTheme", document.getElementById("widgetTheme").value);
       updateWidgetAndNotifications();
       pushSettingsToCloud();
     }
@@ -892,6 +1045,7 @@
 
     function renderWidgetPreview(rows) {
       const el = document.getElementById("widgetPreview");
+      el.dataset.theme = document.getElementById("widgetTheme")?.value || localStorage.getItem("widgetTheme") || "yellow";
       if (!rows.length) {
         el.innerHTML = "<div style='text-align:center;color:#6b7280;font-size:14px;'>Appuyez sur + Ajouter pour commencer</div>";
         return;
@@ -921,6 +1075,7 @@
       if (window.Capacitor?.Plugins?.WidgetBridge) {
         const rowCount = parseInt(document.getElementById("widgetRowCount")?.value || "3", 10);
         const firstRowMode = document.getElementById("widgetFirstRow")?.value || "past";
+        const theme = document.getElementById("widgetTheme")?.value || "yellow";
         const rawBirthdays = allBirthdays.map(b => ({
           first_name: b.first_name,
           birth_day: b.birth_day,
@@ -933,6 +1088,7 @@
             birthdays: rawBirthdays,
             rowCount,
             firstRowMode,
+            theme,
             updatedAt: new Date().toTimeString().slice(0, 8)
           })
         });
@@ -1181,7 +1337,7 @@
         if (text.charCodeAt(0) === 0xFEFF) text = text.slice(1);
         var firstLine = text.split("\n")[0] || "";
         var sep = (firstLine.split(";").length > firstLine.split(",").length) ? ";" : ",";
-        var wb = XLSX.read(text, { type: "string", FS: sep, raw: false });
+        var wb = XLSX.read(text, { type: "string", FS: sep, raw: true });
         return XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { header: 1, defval: "" });
       }
       var workbook = XLSX.read(buffer, { type: "array", cellDates: true });
@@ -1222,6 +1378,36 @@
         event.target.value = "";
       }
     }
+
+    (function setupHorizontalTabSwipe() {
+      let startX = 0;
+      let startY = 0;
+      let ignoreSwipe = false;
+
+      document.addEventListener("touchstart", (e) => {
+        if (e.touches.length !== 1) return;
+        // Ignorer si la modale est ouverte ou si l'utilisateur fait défiler la barre horizontale des groupes
+        const modalOpen = document.getElementById("addModal")?.style.display === "flex";
+        const insideGroupTabs = e.target.closest("#groupTabs");
+        ignoreSwipe = Boolean(modalOpen || insideGroupTabs);
+        startX = e.touches[0].clientX;
+        startY = e.touches[0].clientY;
+      }, { passive: true });
+
+      document.addEventListener("touchend", (e) => {
+        if (ignoreSwipe || !e.changedTouches || e.changedTouches.length !== 1) return;
+        const dx = e.changedTouches[0].clientX - startX;
+        const dy = e.changedTouches[0].clientY - startY;
+        if (Math.abs(dx) < 60 || Math.abs(dx) < Math.abs(dy) * 1.5) return;
+
+        const isHomeVisible = document.getElementById("view-home").style.display !== "none";
+        if (dx < 0 && isHomeVisible) {
+          switchTab("settings");
+        } else if (dx > 0 && !isHomeVisible) {
+          switchTab("home");
+        }
+      }, { passive: true });
+    })();
 
     init();
   </script>
