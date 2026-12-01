@@ -466,6 +466,31 @@
   </nav>
 
   <script>
+
+    // Gestion des liens partagés https://sebnoel.github.io/Birthdays/?import=...
+    (function handleIncomingWebShareLink() {
+      const params = new URLSearchParams(window.location.search);
+      const rawImport = params.get("import") || params.get("data");
+      if (!rawImport) return;
+
+      // Si ouvert depuis Safari mobile et que l app iOS est installée, tenter d ouvrir l app native
+      const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) && !window.Capacitor;
+      if (isIOS) {
+        window.location.href = "birthdaysapp://import?data=" + encodeURIComponent(rawImport);
+      }
+
+      window.addEventListener("DOMContentLoaded", () => {
+        setTimeout(() => {
+          if (typeof handleSharedImportPayload === "function") {
+            handleSharedImportPayload(rawImport);
+          } else if (typeof importSharedData === "function") {
+            importSharedData(rawImport);
+          }
+          window.history.replaceState({}, document.title, window.location.pathname);
+        }, 800);
+      });
+    })();
+
     const SUPABASE_URL = "https://fjxtckuxjvzrucuizdav.supabase.co";
     const SUPABASE_KEY = "sb_publishable_x4uBjmyO8UIL9xZt6StCRQ_QmZXx_tg";
     const db = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
@@ -901,7 +926,7 @@
       const { data, error } = await db.from("shared_batches").insert([{ payload: cleanPayload }]).select().single();
       if (error) return alert(error.message);
 
-      const shareUrl = `birthdaysapp://import?id=${data.id}`;
+      const shareUrl = `https://sebnoel.github.io/Birthdays/?import=${data.id}`;
       if (window.Capacitor?.Plugins?.Share) {
         await window.Capacitor.Plugins.Share.share({
           title: "Liste d'anniversaires",
