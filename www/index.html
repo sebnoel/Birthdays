@@ -351,13 +351,27 @@
       <h1>Réglages</h1>
     </div>
 
+    <div class="section-title">Sauvegarde & Synchronisation</div>
+    <div class="card">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+        <span style="font-size:15px; font-weight:500;">Compte Apple</span>
+        <span id="appleLinkStatusBadge" style="font-size:12px; font-weight:600; padding:4px 8px; border-radius:8px; background:#f2f2f7; color:#8e8e93;">Non lié</span>
+      </div>
+      <p id="appleLinkStatusDesc" style="font-size:13px; color:var(--muted); margin:0 0 12px; line-height:1.4;">
+        Liez votre identifiant Apple pour sauvegarder vos anniversaires dans le cloud et les restaurer sur un nouvel iPhone.
+      </p>
+      <button id="btnSettingsAppleLink" onclick="linkAccountWithApple()" style="background:#000; color:#fff; display:flex; align-items:center; justify-content:center; gap:8px;">
+        <span></span> <span id="btnSettingsAppleLabel">Lier ou restaurer avec Apple</span>
+      </button>
+    </div>
+
     <div class="section-title">Notifications</div>
     <div class="card">
       <div class="setting-row">
         <span style="font-size:15px; font-weight:500;">Rappel</span>
         <select id="notifDay" onchange="saveNotifSettings()">
-          <option value="1">la veille</option>
-          <option value="0">le jour même</option>
+          <option value="1">La veille</option>
+          <option value="0">Le jour même</option>
         </select>
         <input type="time" id="notifTime" value="09:00" onchange="saveNotifSettings()" />
       </div>
@@ -380,6 +394,20 @@
           <option value="next">Prochain anniversaire</option>
         </select>
       </div>
+      <details style="margin-top:12px; padding-top:10px; border-top:1px solid var(--border);">
+        <summary style="font-size:13px; font-weight:600; color:var(--primary); cursor:pointer; list-style:none;">
+          ℹ️ Comment installer le widget sur l’écran d’accueil ?
+        </summary>
+        <div style="font-size:13px; color:var(--muted); margin-top:8px; line-height:1.45;">
+          <p style="margin:0 0 6px;"><strong>Option rapide (iOS 18+) :</strong> maintenez le doigt appuyé sur l’icône de l’app <strong>Birthdays</strong> sur votre écran d’accueil, puis touchez l’icône de widget dans le menu.</p>
+          <p style="margin:0;"><strong>Méthode classique :</strong></p>
+          <ol style="margin:4px 0 0; padding-left:18px;">
+            <li>Maintenez le doigt appuyé sur une zone vide de l’écran d’accueil.</li>
+            <li>Touchez <strong>Modifier</strong> (en haut à gauche), puis <strong>Ajouter un widget</strong>.</li>
+            <li>Recherchez <strong>Birthdays</strong>, choisissez la taille souhaitée et touchez <strong>Ajouter</strong>.</li>
+          </ol>
+        </div>
+      </details>
     </div>
 
     <div class="section-title">Ajout manuel</div>
@@ -572,6 +600,49 @@
       document.getElementById("addModal").style.display = "none";
     }
 
+    function getLocalSettingsObj() {
+      return {
+        notifDay: document.getElementById("notifDay").value,
+        notifTime: document.getElementById("notifTime").value,
+        widgetRowCount: document.getElementById("widgetRowCount").value,
+        widgetFirstRow: document.getElementById("widgetFirstRow").value
+      };
+    }
+
+    async function pushSettingsToCloud() {
+      try {
+        if (typeof db !== "undefined" && db.auth) {
+          await db.auth.updateUser({ data: { settings: getLocalSettingsObj() } });
+        }
+      } catch (e) {}
+    }
+
+    async function pullSettingsFromCloud() {
+      try {
+        if (typeof db === "undefined" || !db.auth) return;
+        const { data: { user } } = await db.auth.getUser();
+        const s = user && user.user_metadata && user.user_metadata.settings;
+        if (!s) return;
+
+        if (s.notifDay !== undefined && s.notifDay !== null) {
+          localStorage.setItem("notifDay", String(s.notifDay));
+          document.getElementById("notifDay").value = String(s.notifDay);
+        }
+        if (s.notifTime) {
+          localStorage.setItem("notifTime", s.notifTime);
+          document.getElementById("notifTime").value = s.notifTime;
+        }
+        if (s.widgetRowCount) {
+          localStorage.setItem("widgetRowCount", String(s.widgetRowCount));
+          document.getElementById("widgetRowCount").value = String(s.widgetRowCount);
+        }
+        if (s.widgetFirstRow) {
+          localStorage.setItem("widgetFirstRow", s.widgetFirstRow);
+          document.getElementById("widgetFirstRow").value = s.widgetFirstRow;
+        }
+      } catch (e) {}
+    }
+
     async function init() {
       const savedTime = localStorage.getItem("notifTime");
       if (savedTime) document.getElementById("notifTime").value = savedTime;
@@ -585,6 +656,7 @@
       const { data: { session } } = await db.auth.getSession();
       if (!session) await db.auth.signInAnonymously();
 
+      await pullSettingsFromCloud();
       await loadBirthdays();
     }
 
@@ -750,6 +822,7 @@
       localStorage.setItem("widgetRowCount", document.getElementById("widgetRowCount").value);
       localStorage.setItem("widgetFirstRow", document.getElementById("widgetFirstRow").value);
       updateWidgetAndNotifications();
+      pushSettingsToCloud();
     }
 
     function buildWidgetRows() {
@@ -910,6 +983,7 @@
       localStorage.setItem("notifDay", document.getElementById("notifDay").value);
       localStorage.setItem("notifTime", document.getElementById("notifTime").value);
       updateWidgetAndNotifications();
+      pushSettingsToCloud();
     }
 
     async function exportToCsv() {
@@ -1270,7 +1344,14 @@
         await db.from("birthdays").insert(rowsToInsert);
       }
 
+      var existingSettings = authRes.data && authRes.data.user && authRes.data.user.user_metadata && authRes.data.user.user_metadata.settings;
+      if (existingSettings && typeof pullSettingsFromCloud === "function") {
+        await pullSettingsFromCloud();
+      } else if (typeof pushSettingsToCloud === "function") {
+        await pushSettingsToCloud();
+      }
       await loadBirthdays();
+      if (window.refreshAppleLinkUI) await window.refreshAppleLinkUI();
       alert("Compte Apple lié ! Vos anniversaires sont désormais sauvegardés.");
     } catch (e) {
       if (e && e.message && !/cancel|1001/i.test(e.message)) {
@@ -1278,6 +1359,42 @@
       }
     }
   };
+
+  window.refreshAppleLinkUI = async function() {
+    var badge = document.getElementById("appleLinkStatusBadge");
+    var desc = document.getElementById("appleLinkStatusDesc");
+    var label = document.getElementById("btnSettingsAppleLabel");
+    if (!badge || !desc || !label) return;
+
+    var isLinked = localStorage.getItem("bday_apple_linked") === "true";
+    try {
+      if (typeof db !== "undefined" && db.auth) {
+        var res = await db.auth.getSession();
+        var user = res.data && res.data.session && res.data.session.user;
+        if (user && user.is_anonymous === false) {
+          isLinked = true;
+          localStorage.setItem("bday_apple_linked", "true");
+        }
+      }
+    } catch (e) {}
+
+    if (isLinked) {
+      badge.textContent = "Actif ✓";
+      badge.style.background = "#dcfce7";
+      badge.style.color = "#15803d";
+      desc.textContent = "Vos anniversaires sont automatiquement sauvegardés et liés à votre identifiant Apple.";
+      label.textContent = "Synchroniser / Restaurer avec Apple";
+    } else {
+      badge.textContent = "Non lié";
+      badge.style.background = "#f2f2f7";
+      badge.style.color = "#8e8e93";
+      desc.textContent = "Liez votre identifiant Apple pour sauvegarder vos anniversaires dans le cloud et les restaurer sur un nouvel iPhone.";
+      label.textContent = "Lier ou restaurer avec Apple";
+    }
+  };
+
+  setTimeout(window.refreshAppleLinkUI, 600);
+
 </script>
 </body>
 </html>
