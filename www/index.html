@@ -612,12 +612,238 @@
     })();
 
 
+    const APP_LANG = (navigator.language || navigator.userLanguage || "fr").toLowerCase().startsWith("fr") ? "fr" : "en";
+    document.documentElement.lang = APP_LANG;
+
+    const I18N = {
+      fr: {
+        appTitle: "Anniversaires", addBtn: "+ Ajouter", loadingWidget: "Chargement du widget...",
+        emptyWidgetHint: "Appuyez sur + Ajouter pour commencer", allGroup: "Tous", generalGroup: "Général",
+        defaultGroup: "Famille", sortDate: "Tri : Date", sortFirstName: "Tri : Prénom", sortLastName: "Tri : Nom",
+        sortAge: "Tri : Âge", noBirthdays: "Aucun anniversaire", today: "Aujourd'hui", tomorrow: "Demain",
+        todayBang: "🎂 Aujourd'hui !", tomorrowBang: "Demain !", daysLeft: d => `J-${d}`,
+        ageUnit: a => `${a} ${a > 1 ? "ans" : "an"}`, tabBirthdays: "Anniversaires", tabSettings: "Réglages",
+        secWidget: "Widget", lblTheme: "Thème", themeSystem: "Thème iOS (Clair / Sombre)",
+        themeYellow: "Jaune Notes", themeBlue: "Bleu Apple", themeMint: "Vert Menthe",
+        themeLavender: "Lavande", themeDark: "Graphite Sombre", lblRowCount: "Nombre de lignes",
+        rowsCount: n => `${n} lignes`, lblFirstRow: "Première ligne",
+        firstRowPast: "Dernier anniversaire passé", firstRowNext: "Prochain anniversaire",
+        widgetGuideSummary: "ℹ️ Comment installer le widget sur l’écran d’accueil ?",
+        widgetGuideFast: "<strong>Option rapide (iOS 18+) :</strong> maintenez le doigt appuyé sur l’icône de l’app <strong>Birthdays</strong> sur votre écran d’accueil, puis touchez l’icône de widget dans le menu.",
+        widgetGuideClassic: "<strong>Méthode classique :</strong>",
+        widgetGuideStep1: "Maintenez le doigt appuyé sur une zone vide de l’écran d’accueil.",
+        widgetGuideStep2: "Touchez <strong>Modifier</strong> (en haut à gauche), puis <strong>Ajouter un widget</strong>.",
+        widgetGuideStep3: "Recherchez <strong>Birthdays</strong>, choisissez la taille souhaitée et touchez <strong>Ajouter</strong>.",
+        secNotifications: "Notifications", lblReminder: "Rappel", optDayBefore: "La veille", optSameDay: "Le jour même",
+        secBackup: "Sauvegarde & Synchronisation", lblAppleAccount: "Compte Apple", statusNotLinked: "Non lié",
+        statusActive: "Actif ✓", descNotLinked: "Liez votre identifiant Apple pour sauvegarder vos anniversaires dans le cloud et les restaurer sur un nouvel iPhone.",
+        descLinked: "Vos anniversaires sont automatiquement sauvegardés et liés à votre identifiant Apple.",
+        btnLinkApple: "Lier ou restaurer avec Apple", btnSyncApple: "Synchroniser / Restaurer avec Apple",
+        secExportShare: "Exporter & Partager", btnExportCsv: "Exporter toute la liste (.csv)",
+        btnShareGroupPrefix: "Partager le groupe actif", secImport: "Importer des anniversaires",
+        importHelp: "Colonnes reconnues : <strong>Prénom</strong>, <strong>Nom</strong>, <strong>Date</strong>, <strong>Groupe</strong>.",
+        sheetPlaceholder: "Lien Google Sheets ou OneDrive...", btnImportUrl: "Importer depuis le lien",
+        btnChooseFile: "Choisir un fichier (.xlsx, .csv)", selectedCount: n => `${n} sélectionné(s)`,
+        btnCancel: "Annuler", btnShare: "Partager", modalNewTitle: "Nouvel anniversaire",
+        modalEditTitle: "Modifier l’anniversaire", btnClose: "Fermer", phFirstName: "Prénom *",
+        phLastName: "Nom", phDay: "Jour *", phMonth: "Mois *", phYear: "Année",
+        phGroup: "Groupe (libre ou existant)", btnSave: "Enregistrer",
+        months: ["Janvier","Février","Mars","Avril","Mai","Juin","Juillet","Août","Septembre","Octobre","Novembre","Décembre"],
+        errRequiredFields: "Prénom, jour et mois obligatoires.", confirmDelete: "Supprimer cet anniversaire ?",
+        deleteAria: "Supprimer", notifTitleToday: "Anniversaire aujourd'hui !", notifTitleTomorrow: "Anniversaire demain !",
+        notifBodyToday: (n, a) => `${n}${a} fête son anniversaire aujourd'hui.`,
+        notifBodyTomorrow: (n, a) => `${n}${a} fête son anniversaire demain.`,
+        alertNothingExport: "Aucun anniversaire à exporter.", csvHeader: "Prénom;Nom;Date;Groupe\n",
+        alertNothingShare: "Rien à partager.", shareTitle: "Liste d'anniversaires",
+        shareText: n => `Voici ${n} anniversaire(s) à importer dans l'app Birthdays :`,
+        promptCopyShare: "Copiez ce lien de partage :", alertInvalidLink: "Lien invalide ou expiré.",
+        confirmImportShared: n => `Importer ${n} anniversaire(s) ?`,
+        errUnrecognizedUrl: "Lien non reconnu. Utilise un lien Google Sheets ou OneDrive.",
+        alertEmptySheet: "La feuille semble vide.", alertMissingCols: "Colonnes obligatoires manquantes : Prénom et Date.",
+        alertOnlyDuplicates: d => `Aucun nouvel ajout : ${d} doublon(s) ignoré(s).`,
+        alertNoValidRows: "Aucune ligne valide trouvée.",
+        alertImportedDupes: (i, d) => `${i} anniversaire(s) importé(s) (${d} doublon(s) ignoré(s)).`,
+        alertImported: i => `${i} anniversaire(s) importé(s) !`,
+        alertPasteUrl: "Veuillez coller un lien Google Sheets ou OneDrive.",
+        errAccessDenied: "Accès refusé. Vérifie que le fichier est partagé en lecture publique.",
+        errPrivateSheet: "Feuille privée : dans Google Sheets, clique sur Partager → Tous les utilisateurs disposant du lien.",
+        errFileRead: m => `Erreur de lecture du fichier : ${m}`,
+        appleModalTitle: "Sauvegardez vos anniversaires", appleModalTitle7d: "N’oubliez pas de sauvegarder vos données",
+        appleModalDesc: "Liez votre identifiant Apple en un geste pour retrouver automatiquement tous vos contacts si vous changez d’iPhone.",
+        appleModalBtn: "Continuer avec Apple", appleModalDontRemind: "Ne me le rappelle plus", appleModalLater: "Plus tard",
+        alertAppleNoPlugin: "Plugin Sign in with Apple non détecté.", errAppleNoToken: "Jeton Apple manquant",
+        alertAppleLinked: "Compte Apple lié ! Vos anniversaires sont désormais sauvegardés.",
+        alertAppleError: m => `Erreur Apple : ${m}`
+      },
+      en: {
+        appTitle: "Birthdays", addBtn: "+ Add", loadingWidget: "Loading widget...",
+        emptyWidgetHint: "Tap + Add to get started", allGroup: "All", generalGroup: "General",
+        defaultGroup: "Family", sortDate: "Sort: Date", sortFirstName: "Sort: First Name", sortLastName: "Sort: Last Name",
+        sortAge: "Sort: Age", noBirthdays: "No birthdays yet", today: "Today", tomorrow: "Tomorrow",
+        todayBang: "🎂 Today!", tomorrowBang: "Tomorrow!", daysLeft: d => `In ${d}d`,
+        ageUnit: a => `${a} ${a > 1 ? "yrs" : "yr"}`, tabBirthdays: "Birthdays", tabSettings: "Settings",
+        secWidget: "Widget", lblTheme: "Theme", themeSystem: "iOS Theme (Light / Dark)",
+        themeYellow: "Notes Yellow", themeBlue: "Apple Blue", themeMint: "Mint Green",
+        themeLavender: "Lavender", themeDark: "Dark Graphite", lblRowCount: "Number of rows",
+        rowsCount: n => `${n} rows`, lblFirstRow: "First row",
+        firstRowPast: "Most recent past birthday", firstRowNext: "Next upcoming birthday",
+        widgetGuideSummary: "ℹ️ How to add the widget to your Home Screen?",
+        widgetGuideFast: "<strong>Quick option (iOS 18+):</strong> Touch and hold the <strong>Birthdays</strong> app icon on your Home Screen, then tap the widget icon in the menu.",
+        widgetGuideClassic: "<strong>Classic method:</strong>",
+        widgetGuideStep1: "Touch and hold an empty area on your Home Screen.",
+        widgetGuideStep2: "Tap <strong>Edit</strong> (top left), then tap <strong>Add Widget</strong>.",
+        widgetGuideStep3: "Search for <strong>Birthdays</strong>, choose your preferred size, and tap <strong>Add Widget</strong>.",
+        secNotifications: "Notifications", lblReminder: "Reminder", optDayBefore: "Day before", optSameDay: "On the day",
+        secBackup: "Backup & Sync", lblAppleAccount: "Apple Account", statusNotLinked: "Not linked",
+        statusActive: "Active ✓", descNotLinked: "Link your Apple ID to back up your birthdays to the cloud and restore them on a new iPhone.",
+        descLinked: "Your birthdays are automatically backed up and linked to your Apple ID.",
+        btnLinkApple: "Link or restore with Apple", btnSyncApple: "Sync / Restore with Apple",
+        secExportShare: "Export & Share", btnExportCsv: "Export full list (.csv)",
+        btnShareGroupPrefix: "Share active group", secImport: "Import Birthdays",
+        importHelp: "Recognized columns: <strong>First Name</strong>, <strong>Last Name</strong>, <strong>Date</strong>, <strong>Group</strong>.",
+        sheetPlaceholder: "Google Sheets or OneDrive link...", btnImportUrl: "Import from link",
+        btnChooseFile: "Choose a file (.xlsx, .csv)", selectedCount: n => `${n} selected`,
+        btnCancel: "Cancel", btnShare: "Share", modalNewTitle: "New Birthday",
+        modalEditTitle: "Edit Birthday", btnClose: "Close", phFirstName: "First name *",
+        phLastName: "Last name", phDay: "Day *", phMonth: "Month *", phYear: "Year",
+        phGroup: "Group (custom or existing)", btnSave: "Save",
+        months: ["January","February","March","April","May","June","July","August","September","October","November","December"],
+        errRequiredFields: "First name, day, and month are required.", confirmDelete: "Delete this birthday?",
+        deleteAria: "Delete", notifTitleToday: "Birthday today!", notifTitleTomorrow: "Birthday tomorrow!",
+        notifBodyToday: (n, a) => `${n}${a} is celebrating their birthday today.`,
+        notifBodyTomorrow: (n, a) => `${n}${a} is celebrating their birthday tomorrow.`,
+        alertNothingExport: "No birthdays to export.", csvHeader: "First Name;Last Name;Date;Group\n",
+        alertNothingShare: "Nothing to share.", shareTitle: "Birthday List",
+        shareText: n => `Here are ${n} birthday(s) to import into the Birthdays app:`,
+        promptCopyShare: "Copy this share link:", alertInvalidLink: "Invalid or expired link.",
+        confirmImportShared: n => `Import ${n} birthday(s)?`,
+        errUnrecognizedUrl: "Unrecognized link. Please use a Google Sheets or OneDrive link.",
+        alertEmptySheet: "The sheet appears to be empty.", alertMissingCols: "Missing required columns: First Name and Date.",
+        alertOnlyDuplicates: d => `No new entries: ${d} duplicate(s) skipped.`,
+        alertNoValidRows: "No valid rows found.",
+        alertImportedDupes: (i, d) => `${i} birthday(s) imported (${d} duplicate(s) skipped).`,
+        alertImported: i => `${i} birthday(s) imported!`,
+        alertPasteUrl: "Please paste a Google Sheets or OneDrive link.",
+        errAccessDenied: "Access denied. Make sure the file is shared publicly (view access).",
+        errPrivateSheet: "Private sheet: in Google Sheets, click Share → Anyone with the link.",
+        errFileRead: m => `File read error: ${m}`,
+        appleModalTitle: "Back up your birthdays", appleModalTitle7d: "Don't forget to back up your data",
+        appleModalDesc: "Link your Apple ID in one tap to automatically restore all your contacts if you switch iPhones.",
+        appleModalBtn: "Continue with Apple", appleModalDontRemind: "Don't remind me again", appleModalLater: "Later",
+        alertAppleNoPlugin: "Sign in with Apple plugin not detected.", errAppleNoToken: "Missing Apple identity token",
+        alertAppleLinked: "Apple account linked! Your birthdays are now backed up.",
+        alertAppleError: m => `Apple Sign-In error: ${m}`
+      }
+    };
+
+    function t(k, ...a) { const v = I18N[APP_LANG][k]; return typeof v === "function" ? v(...a) : v; }
+
+    function applyStaticTranslations() {
+      const sT = (s, v) => { const e = document.querySelector(s); if (e) e.textContent = v; };
+      const sH = (s, v) => { const e = document.querySelector(s); if (e) e.innerHTML = v; };
+      const sP = (s, v) => { const e = document.querySelector(s); if (e) e.placeholder = v; };
+
+      sT("#view-home .header h1", t("appTitle"));
+      sT("#view-home .header button", t("addBtn"));
+      sT("#widgetPreview", t("loadingWidget"));
+
+      sT('#sortSelect option[value="upcoming"]', t("sortDate"));
+      sT('#sortSelect option[value="first_name"]', t("sortFirstName"));
+      sT('#sortSelect option[value="last_name"]', t("sortLastName"));
+      sT('#sortSelect option[value="age"]', t("sortAge"));
+
+      sT("#view-settings .header h1", t("tabSettings"));
+      const st = document.querySelectorAll("#view-settings .section-title");
+      [t("secWidget"), t("secNotifications"), t("secBackup"), t("secExportShare"), t("secImport")].forEach((txt, i) => { if (st[i]) st[i].textContent = txt; });
+
+      const cards = document.querySelectorAll("#view-settings .card");
+
+      // Card 0: Widget
+      if (cards[0]) {
+        const wr = cards[0].querySelectorAll(".setting-row span");
+        [t("lblTheme"), t("lblRowCount"), t("lblFirstRow")].forEach((txt, i) => { if (wr[i]) wr[i].textContent = txt; });
+        const sum = cards[0].querySelector("details summary");
+        if (sum) sum.textContent = t("widgetGuideSummary");
+        const gp = cards[0].querySelectorAll("details div p");
+        if (gp[0]) gp[0].innerHTML = t("widgetGuideFast");
+        if (gp[1]) gp[1].innerHTML = t("widgetGuideClassic");
+        const gl = cards[0].querySelectorAll("details div ol li");
+        [t("widgetGuideStep1"), t("widgetGuideStep2"), t("widgetGuideStep3")].forEach((txt, i) => { if (gl[i]) gl[i].innerHTML = txt; });
+      }
+      sT('#widgetTheme option[value="system"]', t("themeSystem"));
+      sT('#widgetTheme option[value="yellow"]', t("themeYellow"));
+      sT('#widgetTheme option[value="blue"]', t("themeBlue"));
+      sT('#widgetTheme option[value="mint"]', t("themeMint"));
+      sT('#widgetTheme option[value="lavender"]', t("themeLavender"));
+      sT('#widgetTheme option[value="dark"]', t("themeDark"));
+      [3, 4, 5].forEach(n => sT(`#widgetRowCount option[value="${n}"]`, t("rowsCount", n)));
+      sT('#widgetFirstRow option[value="past"]', t("firstRowPast"));
+      sT('#widgetFirstRow option[value="next"]', t("firstRowNext"));
+
+      // Card 1: Notifications
+      if (cards[1]) {
+        const nr = cards[1].querySelector(".setting-row span");
+        if (nr) nr.textContent = t("lblReminder");
+      }
+      sT('#notifDay option[value="1"]', t("optDayBefore"));
+      sT('#notifDay option[value="0"]', t("optSameDay"));
+
+      // Card 2: Backup & Sync
+      if (cards[2]) {
+        const ba = cards[2].querySelector("div span:first-child");
+        if (ba) ba.textContent = t("lblAppleAccount");
+      }
+      sT("#appleLinkStatusBadge", t("statusNotLinked"));
+      sT("#appleLinkStatusDesc", t("descNotLinked"));
+      sT("#btnSettingsAppleLabel", t("btnLinkApple"));
+
+      // Card 3: Export & Share
+      if (cards[3]) {
+        const eb = cards[3].querySelectorAll("button");
+        if (eb[0]) eb[0].textContent = t("btnExportCsv");
+        if (eb[1]) eb[1].innerHTML = `${t("btnShareGroupPrefix")} (<span id="activeGroupLabel">${currentGroup === "__ALL__" ? t("allGroup") : currentGroup}</span>)`;
+      }
+
+      // Card 4: Import
+      if (cards[4]) {
+        const ip = cards[4].querySelector("p");
+        if (ip) ip.innerHTML = t("importHelp");
+        const ib = cards[4].querySelectorAll("button");
+        if (ib[0]) ib[0].textContent = t("btnImportUrl");
+        if (ib[1]) ib[1].textContent = t("btnChooseFile");
+      }
+      sP("#sheetUrl", t("sheetPlaceholder"));
+
+      const sb = document.querySelectorAll("#selectionBar button");
+      if (sb[0]) sb[0].textContent = t("btnCancel");
+      if (sb[1]) sb[1].textContent = t("btnShare");
+
+      sT("#addModal .modal-header button", t("btnClose"));
+      sP("#firstName", t("phFirstName"));
+      sP("#lastName", t("phLastName"));
+      sP("#birthDay", t("phDay"));
+      sP("#birthYear", t("phYear"));
+      sP("#groupName", t("phGroup"));
+      sT("#addModal .grid-2:last-of-type button", t("btnSave"));
+      sT('#birthMonth option[value=""]', t("phMonth"));
+      t("months").forEach((m, i) => sT(`#birthMonth option[value="${i + 1}"]`, m));
+
+      sT("#nav-home span:last-child", t("tabBirthdays"));
+      sT("#nav-settings span:last-child", t("tabSettings"));
+
+      sT("#appleModalTitle", t("appleModalTitle"));
+      sT("#appleLinkModal p", t("appleModalDesc"));
+      sT("#appleLinkModal button:first-of-type span:last-child", t("appleModalBtn"));
+      sT("#appleDontRemindRow span", t("appleModalDontRemind"));
+      sT("#appleLinkModal button:last-of-type", t("appleModalLater"));
+    }
+
     const SUPABASE_URL = "https://fjxtckuxjvzrucuizdav.supabase.co";
     const SUPABASE_KEY = "sb_publishable_x4uBjmyO8UIL9xZt6StCRQ_QmZXx_tg";
     const db = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
 
     let allBirthdays = [];
-    let currentGroup = "Tous";
+    let currentGroup = "__ALL__";
     let currentSort = localStorage.getItem("bday_sort_order") || "upcoming";
     let selectedIds = new Set();
 
@@ -634,12 +860,12 @@
       document.getElementById("view-settings").style.display = tab === "settings" ? "block" : "none";
       document.getElementById("nav-home").classList.toggle("active", tab === "home");
       document.getElementById("nav-settings").classList.toggle("active", tab === "settings");
-      document.getElementById("activeGroupLabel").textContent = currentGroup;
+      document.getElementById("activeGroupLabel").textContent = currentGroup === "__ALL__" ? t("allGroup") : currentGroup;
       updateSelectionBar();
     }
 
     function populateGroupSuggestions() {
-      const existingGroups = [...new Set(allBirthdays.map(b => b.group_name || "Général"))].sort();
+      const existingGroups = [...new Set(allBirthdays.map(b => b.group_name || t("generalGroup")))].sort();
       document.getElementById("groupOptions").innerHTML = existingGroups
         .map(g => `<option value="${g.replace(/"/g, "&quot;")}"></option>`)
         .join("");
@@ -658,14 +884,14 @@
     }
 
     function openAddModal() {
-      document.getElementById("modalTitle").textContent = "Nouvel anniversaire";
+      document.getElementById("modalTitle").textContent = t("modalNewTitle");
       document.getElementById("editId").value = "";
       document.getElementById("firstName").value = "";
       document.getElementById("lastName").value = "";
       document.getElementById("birthDay").value = "";
       document.getElementById("birthMonth").value = "";
       document.getElementById("birthYear").value = "";
-      document.getElementById("groupName").value = currentGroup !== "Tous" ? currentGroup : "Famille";
+      document.getElementById("groupName").value = currentGroup !== "__ALL__" ? currentGroup : t("defaultGroup");
       populateGroupSuggestions();
       document.getElementById("addModal").style.display = "flex";
     }
@@ -673,14 +899,14 @@
     function openEditModal(id) {
       const item = allBirthdays.find(b => String(b.id) === String(id));
       if (!item) return;
-      document.getElementById("modalTitle").textContent = "Modifier l’anniversaire";
+      document.getElementById("modalTitle").textContent = t("modalEditTitle");
       document.getElementById("editId").value = item.id;
       document.getElementById("firstName").value = item.first_name || "";
       document.getElementById("lastName").value = item.last_name || "";
       document.getElementById("birthDay").value = item.birth_day || "";
       document.getElementById("birthMonth").value = item.birth_month || "";
       document.getElementById("birthYear").value = item.birth_year || "";
-      document.getElementById("groupName").value = item.group_name || "Général";
+      document.getElementById("groupName").value = item.group_name || t("generalGroup");
       populateGroupSuggestions();
       document.getElementById("addModal").style.display = "flex";
     }
@@ -738,6 +964,7 @@
     }
 
     async function init() {
+      applyStaticTranslations();
       const savedTime = localStorage.getItem("notifTime");
       if (savedTime) document.getElementById("notifTime").value = savedTime;
       const savedDay = localStorage.getItem("notifDay");
@@ -775,10 +1002,10 @@
       const birth_month = parseInt(document.getElementById("birthMonth").value, 10);
       const yearVal = document.getElementById("birthYear").value;
       const birth_year = yearVal ? parseInt(yearVal, 10) : null;
-      const group_name = document.getElementById("groupName").value.trim() || "Général";
+      const group_name = document.getElementById("groupName").value.trim() || t("generalGroup");
 
       if (!first_name || !birth_day || !birth_month) {
-        return alert("Prénom, jour et mois obligatoires.");
+        return alert(t("errRequiredFields"));
       }
 
       if (editId) {
@@ -800,7 +1027,7 @@
     }
 
     async function deleteBirthday(id) {
-      if (!confirm("Supprimer cet anniversaire ?")) return;
+      if (!confirm(t("confirmDelete"))) return;
       await db.from("birthdays").delete().eq("id", id);
       selectedIds.delete(id);
       updateSelectionBar();
@@ -823,7 +1050,7 @@
       const bar = document.getElementById("selectionBar");
       const isHome = document.getElementById("view-home").style.display !== "none";
       if (selectedIds.size > 0 && isHome) {
-        document.getElementById("selectionCount").textContent = `${selectedIds.size} sélectionné(s)`;
+        document.getElementById("selectionCount").textContent = t("selectedCount", selectedIds.size);
         bar.style.display = "flex";
       } else {
         bar.style.display = "none";
@@ -858,15 +1085,15 @@
     }
 
     function renderUI() {
-      const groups = ["Tous", ...new Set(allBirthdays.map(b => b.group_name || "Général"))];
-      if (!groups.includes(currentGroup)) currentGroup = "Tous";
+      const groups = ["__ALL__", ...new Set(allBirthdays.map(b => b.group_name || t("generalGroup")))];
+      if (!groups.includes(currentGroup)) currentGroup = "__ALL__";
 
       const tabsEl = document.getElementById("groupTabs");
       tabsEl.innerHTML = "";
       groups.forEach(g => {
         const tab = document.createElement("div");
         tab.className = `tab ${g === currentGroup ? "active" : ""}`;
-        tab.textContent = g;
+        tab.textContent = g === "__ALL__" ? t("allGroup") : g;
         tab.onclick = () => {
           currentGroup = g;
           renderUI();
@@ -874,9 +1101,9 @@
         tabsEl.appendChild(tab);
       });
 
-      const filtered = (currentGroup === "Tous"
+      const filtered = (currentGroup === "__ALL__"
         ? [...allBirthdays]
-        : allBirthdays.filter(b => (b.group_name || "Général") === currentGroup)
+        : allBirthdays.filter(b => (b.group_name || t("generalGroup")) === currentGroup)
       ).sort((a, b) => {
         if (currentSort === "first_name") {
           return (a.first_name || "").localeCompare(b.first_name || "", "fr", { sensitivity: "base" })
@@ -906,19 +1133,19 @@
       listEl.innerHTML = "";
 
       if (!filtered.length) {
-        listEl.innerHTML = "<p style='color:var(--muted);text-align:center;margin:12px 0;'>Aucun anniversaire</p>";
+        listEl.innerHTML = `<p style='color:var(--muted);text-align:center;margin:12px 0;'>${t("noBirthdays")}</p>`;
         return;
       }
 
       filtered.forEach(b => {
         const diff = getDaysUntil(b.birth_day, b.birth_month);
-        let badgeText = diff === 0 ? "Aujourd'hui" : diff === 1 ? "Demain" : `J-${diff}`;
+        let badgeText = diff === 0 ? t("today") : diff === 1 ? t("tomorrow") : t("daysLeft", diff);
         let badgeClass = diff === 0 ? "badge today" : "badge";
         if (currentSort === "age") {
           const age = getCurrentAge(b.birth_day, b.birth_month, b.birth_year);
           const passed = hasBirthdayPassedThisYear(b.birth_day, b.birth_month);
           if (age !== null) {
-            badgeText = passed ? `${age} ${age > 1 ? "ans" : "an"} ✓` : `${age} ${age > 1 ? "ans" : "an"}`;
+            badgeText = passed ? `${t("ageUnit", age)} ✓` : t("ageUnit", age);
             badgeClass = diff === 0 ? "badge today" : (passed ? "badge passed" : "badge");
           } else {
             badgeText = passed ? "✓" : "—";
@@ -946,7 +1173,7 @@
         info.className = "bday-info";
         info.innerHTML = `
           <div class="bday-name">${b.first_name} ${b.last_name || ""}</div>
-          <div class="bday-meta">${dateStr} • ${b.group_name || "Général"}</div>
+          <div class="bday-meta">${dateStr} • ${b.group_name || t("generalGroup")}</div>
         `;
 
         const badge = document.createElement("span");
@@ -961,7 +1188,7 @@
         const delBtn = document.createElement("button");
         delBtn.className = "del-btn";
         delBtn.textContent = "✕";
-        delBtn.setAttribute("aria-label", "Supprimer");
+        delBtn.setAttribute("aria-label", t("deleteAria"));
         delBtn.onclick = () => deleteBirthday(b.id);
 
         row.appendChild(left);
@@ -985,7 +1212,7 @@
 
       const now = new Date();
       const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-      const fmtDate = new Intl.DateTimeFormat("fr-FR", { day: "numeric", month: "long" });
+      const fmtDate = new Intl.DateTimeFormat(APP_LANG === "fr" ? "fr-FR" : "en-US", { day: "numeric", month: "long" });
 
       const enriched = allBirthdays.map(b => {
         let nextDate = new Date(today.getFullYear(), b.birth_month - 1, b.birth_day);
@@ -999,17 +1226,17 @@
         const pastAge = b.birth_year ? (lastDate.getFullYear() - b.birth_year) : null;
 
         let label = fmtDate.format(nextDate);
-        if (diffDays === 0) label = "🎂 Aujourd'hui !";
-        else if (diffDays === 1) label = "Demain !";
+        if (diffDays === 0) label = t("todayBang");
+        else if (diffDays === 1) label = t("tomorrowBang");
 
         return {
           name: b.first_name,
           diffDays,
           daysSinceLast,
           nextLabel: label,
-          nextAgeText: turningAge ? `${turningAge} ans` : "",
+          nextAgeText: turningAge ? t("ageUnit", turningAge) : "",
           pastLabel: fmtDate.format(lastDate),
-          pastAgeText: pastAge ? `${pastAge} ans` : ""
+          pastAgeText: pastAge ? t("ageUnit", pastAge) : ""
         };
       });
 
@@ -1047,7 +1274,7 @@
       const el = document.getElementById("widgetPreview");
       el.dataset.theme = document.getElementById("widgetTheme")?.value || localStorage.getItem("widgetTheme") || "yellow";
       if (!rows.length) {
-        el.innerHTML = "<div style='text-align:center;color:#6b7280;font-size:14px;'>Appuyez sur + Ajouter pour commencer</div>";
+        el.innerHTML = `<div style='text-align:center;color:#6b7280;font-size:14px;'>${t("emptyWidgetHint")}</div>`;
         return;
       }
       const maxLen = Math.max(...rows.map(r => (r.name || "").length), 5);
@@ -1119,14 +1346,12 @@
         remindDate.setHours(hour, minute, 0, 0);
 
         if (remindDate > now) {
-          const age = b.birth_year ? ` (${bday.getFullYear() - b.birth_year} ans)` : "";
+          const age = b.birth_year ? ` (${t("ageUnit", bday.getFullYear() - b.birth_year)})` : "";
           const isSameDay = dayOffset === 0;
           scheduleList.push({
             id: idx + 1,
-            title: isSameDay ? "Anniversaire aujourd'hui !" : "Anniversaire demain !",
-            body: isSameDay
-              ? `${b.first_name}${age} fête son anniversaire aujourd'hui.`
-              : `${b.first_name}${age} fête son anniversaire demain.`,
+            title: isSameDay ? t("notifTitleToday") : t("notifTitleTomorrow"),
+            body: isSameDay ? t("notifBodyToday", b.first_name, age) : t("notifBodyTomorrow", b.first_name, age),
             schedule: { at: remindDate }
           });
         }
@@ -1143,11 +1368,11 @@
     }
 
     async function exportToCsv() {
-      if (!allBirthdays.length) return alert("Aucun anniversaire à exporter.");
-      const header = "Prénom;Nom;Date;Groupe\n";
+      if (!allBirthdays.length) return alert(t("alertNothingExport"));
+      const header = t("csvHeader");
       const lines = allBirthdays.map(b => {
         const dateStr = `${String(b.birth_day).padStart(2, "0")}/${String(b.birth_month).padStart(2, "0")}${b.birth_year ? "/" + b.birth_year : ""}`;
-        return `${b.first_name || ""};${b.last_name || ""};${dateStr};${b.group_name || "Général"}`;
+        return `${b.first_name || ""};${b.last_name || ""};${dateStr};${b.group_name || t("generalGroup")}`;
       }).join("\n");
 
       const csvContent = "\uFEFF" + header + lines;
@@ -1161,7 +1386,7 @@
     }
 
     async function shareBatch(items) {
-      if (!items.length) return alert("Rien à partager.");
+      if (!items.length) return alert(t("alertNothingShare"));
       const cleanPayload = items.map(({ first_name, last_name, birth_day, birth_month, birth_year, group_name }) => ({
         first_name, last_name, birth_day, birth_month, birth_year, group_name
       }));
@@ -1172,12 +1397,12 @@
       const shareUrl = `https://sebnoel.github.io/Birthdays/?import=${data.id}`;
       if (window.Capacitor?.Plugins?.Share) {
         await window.Capacitor.Plugins.Share.share({
-          title: "Liste d'anniversaires",
-          text: `Voici ${cleanPayload.length} anniversaire(s) à importer dans l'app Birthdays :`,
+          title: t("shareTitle"),
+          text: t("shareText", cleanPayload.length),
           url: shareUrl
         });
       } else {
-        prompt("Copiez ce lien de partage :", shareUrl);
+        prompt(t("promptCopyShare"), shareUrl);
       }
       clearSelection();
     }
@@ -1187,9 +1412,9 @@
     }
 
     function shareCurrentGroup() {
-      const list = currentGroup === "Tous"
+      const list = currentGroup === "__ALL__"
         ? allBirthdays
-        : allBirthdays.filter(b => (b.group_name || "Général") === currentGroup);
+        : allBirthdays.filter(b => (b.group_name || t("generalGroup")) === currentGroup);
       shareBatch(list);
     }
 
@@ -1199,9 +1424,9 @@
       if (!batchId) return;
 
       const { data, error } = await db.from("shared_batches").select("payload").eq("id", batchId).single();
-      if (error || !data) return alert("Lien invalide ou expiré.");
+      if (error || !data) return alert(t("alertInvalidLink"));
 
-      if (confirm(`Importer ${data.payload.length} anniversaire(s) ?`)) {
+      if (confirm(t("confirmImportShared", data.payload.length))) {
         const { data: { user } } = await db.auth.getUser();
         const rows = data.payload.map(item => ({ ...item, user_id: user.id }));
         await db.from("birthdays").insert(rows);
@@ -1229,7 +1454,7 @@
 
       const months = {
         janvier: 1, fevrier: 2, mars: 3, avril: 4, mai: 5, juin: 6,
-        juillet: 7, aout: 8, septembre: 9, octobre: 10, novembre: 11, decembre: 12
+        juillet: 7, aout: 8, septembre: 9, octobre: 10, novembre: 11, decembre: 12, january: 1, february: 2, march: 3, april: 4, may: 5, june: 6, july: 7, august: 8, september: 9, october: 10, november: 11, december: 12
       };
       m = normalizeHeader(clean).match(/^(\d{1,2})\s+([a-z]+)(?:\s+(\d{4}))?$/);
       if (m && months[m[2]]) {
@@ -1258,20 +1483,20 @@
         urlObj.searchParams.set("download", "1");
         return urlObj.toString();
       }
-      throw new Error("Lien non reconnu. Utilise un lien Google Sheets ou OneDrive.");
+      throw new Error(t("errUnrecognizedUrl"));
     }
 
     async function processWorkbookRows(rows) {
-      if (!rows || rows.length < 2) return alert("La feuille semble vide.");
+      if (!rows || rows.length < 2) return alert(t("alertEmptySheet"));
 
       const headers = rows[0].map(cell => normalizeHeader(String(cell || "")));
-      const idxFirst = headers.findIndex(h => h === "prenom" || h === "first_name" || h === "firstname");
-      const idxLast = headers.findIndex(h => h === "nom" || h === "last_name" || h === "lastname");
-      const idxDate = headers.findIndex(h => h === "date" || h === "date de naissance" || h === "anniversaire");
-      const idxGroup = headers.findIndex(h => h === "groupe" || h === "group" || h === "categorie");
+      const idxFirst = headers.findIndex(h => ["prenom","first_name","firstname","first name","name"].includes(h));
+      const idxLast = headers.findIndex(h => ["nom","last_name","lastname","last name","surname"].includes(h));
+      const idxDate = headers.findIndex(h => ["date","date de naissance","anniversaire","birthday","birthdate","birth date"].includes(h));
+      const idxGroup = headers.findIndex(h => ["groupe","group","categorie","category"].includes(h));
 
       if (idxFirst === -1 || idxDate === -1) {
-        return alert("Colonnes obligatoires manquantes : Prénom et Date.");
+        return alert(t("alertMissingCols"));
       }
 
       const { data: { user } } = await db.auth.getUser();
@@ -1301,7 +1526,7 @@
           parsedDate = parseFlexibleDate(String(rawDateCell || ""));
         }
 
-        const group_name = (idxGroup !== -1 && cols[idxGroup]) ? String(cols[idxGroup]).trim() : "Général";
+        const group_name = (idxGroup !== -1 && cols[idxGroup]) ? String(cols[idxGroup]).trim() : t("generalGroup");
         if (!first_name || !parsedDate) continue;
 
         const { birth_day, birth_month, birth_year } = parsedDate;
@@ -1317,16 +1542,14 @@
         toInsert.push({ user_id: user.id, first_name, last_name, birth_day, birth_month, birth_year, group_name });
       }
 
-      if (!toInsert.length && duplicatesSkipped > 0) return alert(`Aucun nouvel ajout : ${duplicatesSkipped} doublon(s) ignoré(s).`);
-      if (!toInsert.length) return alert("Aucune ligne valide trouvée.");
+      if (!toInsert.length && duplicatesSkipped > 0) return alert(t("alertOnlyDuplicates", duplicatesSkipped));
+      if (!toInsert.length) return alert(t("alertNoValidRows"));
 
       const { error } = await db.from("birthdays").insert(toInsert);
       if (error) return alert(error.message);
 
       document.getElementById("sheetUrl").value = "";
-      alert(duplicatesSkipped > 0
-        ? `${toInsert.length} anniversaire(s) importé(s) (${duplicatesSkipped} doublon(s) ignoré(s)).`
-        : `${toInsert.length} anniversaire(s) importé(s) !`);
+      alert(duplicatesSkipped > 0 ? t("alertImportedDupes", toInsert.length, duplicatesSkipped) : t("alertImported", toInsert.length));
       await loadBirthdays();
       switchTab("home");
     }
@@ -1346,15 +1569,15 @@
 
     async function importFromUrl() {
       const rawUrl = document.getElementById("sheetUrl").value.trim();
-      if (!rawUrl) return alert("Veuillez coller un lien Google Sheets ou OneDrive.");
+      if (!rawUrl) return alert(t("alertPasteUrl"));
       try {
         const downloadUrl = buildDownloadUrl(rawUrl);
         const res = await fetch(downloadUrl);
-        if (!res.ok) throw new Error("Accès refusé. Vérifie que le fichier est partagé en lecture publique.");
+        if (!res.ok) throw new Error(t("errAccessDenied"));
         const buffer = await res.arrayBuffer();
         const preview = new TextDecoder("utf-8").decode(buffer.slice(0, 200)).trim().toLowerCase();
         if (preview.startsWith("<!doctype html") || preview.startsWith("<html")) {
-          throw new Error("Feuille privée : dans Google Sheets, clique sur Partager → Tous les utilisateurs disposant du lien.");
+          throw new Error(t("errPrivateSheet"));
         }
         const isCsv = downloadUrl.includes("format=csv");
         const rows = parseSheetBuffer(buffer, isCsv);
@@ -1373,7 +1596,7 @@
         const rows = parseSheetBuffer(buffer, isCsv);
         await processWorkbookRows(rows);
       } catch (err) {
-        alert("Erreur de lecture du fichier : " + err.message);
+        alert(t("errFileRead", err.message));
       } finally {
         event.target.value = "";
       }
@@ -1457,7 +1680,7 @@
     var reminded7d = localStorage.getItem("bday_reminded_7d") === "true";
     if (elapsed >= 7 * 24 * 60 * 60 * 1000 && !reminded7d) {
       localStorage.setItem("bday_reminded_7d", "true");
-      if (titleEl) titleEl.textContent = "N’oubliez pas de sauvegarder vos données";
+      if (titleEl && typeof t === "function") titleEl.textContent = t("appleModalTitle7d");
       if (dontRemindRow) dontRemindRow.style.display = "flex";
       modal.style.setProperty("display", "flex", "important");
     }
@@ -1477,7 +1700,7 @@
     try {
       var AppleSignIn = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.SignInWithApple;
       if (!AppleSignIn) {
-        alert("Plugin Sign in with Apple non détecté.");
+        alert(t("alertAppleNoPlugin"));
         return;
       }
 
@@ -1501,7 +1724,7 @@
       });
 
       var idToken = res && res.response && res.response.identityToken;
-      if (!idToken) throw new Error("Jeton Apple manquant");
+      if (!idToken) throw new Error(t("errAppleNoToken"));
 
       var authRes = await db.auth.signInWithIdToken({
         provider: "apple",
@@ -1524,7 +1747,7 @@
             birth_day: b.birth_day,
             birth_month: b.birth_month,
             birth_year: b.birth_year || null,
-            group_name: b.group_name || "Général"
+            group_name: b.group_name || t("generalGroup")
           };
         });
         await db.from("birthdays").insert(rowsToInsert);
@@ -1538,10 +1761,10 @@
       }
       await loadBirthdays();
       if (window.refreshAppleLinkUI) await window.refreshAppleLinkUI();
-      alert("Compte Apple lié ! Vos anniversaires sont désormais sauvegardés.");
+      alert(t("alertAppleLinked"));
     } catch (e) {
       if (e && e.message && !/cancel|1001/i.test(e.message)) {
-        alert("Erreur Apple : " + e.message);
+        alert(t("alertAppleError", e.message));
       }
     }
   };
@@ -1565,17 +1788,9 @@
     } catch (e) {}
 
     if (isLinked) {
-      badge.textContent = "Actif ✓";
-      badge.style.background = "#dcfce7";
-      badge.style.color = "#15803d";
-      desc.textContent = "Vos anniversaires sont automatiquement sauvegardés et liés à votre identifiant Apple.";
-      label.textContent = "Synchroniser / Restaurer avec Apple";
+      badge.textContent = t("statusActive"); badge.style.background = "#dcfce7"; badge.style.color = "#15803d"; desc.textContent = t("descLinked"); label.textContent = t("btnSyncApple");
     } else {
-      badge.textContent = "Non lié";
-      badge.style.background = "#f2f2f7";
-      badge.style.color = "#8e8e93";
-      desc.textContent = "Liez votre identifiant Apple pour sauvegarder vos anniversaires dans le cloud et les restaurer sur un nouvel iPhone.";
-      label.textContent = "Lier ou restaurer avec Apple";
+      badge.textContent = t("statusNotLinked"); badge.style.background = "#f2f2f7"; badge.style.color = "#8e8e93"; desc.textContent = t("descNotLinked"); label.textContent = t("btnLinkApple");
     }
   };
 
