@@ -421,6 +421,50 @@
       animation: touchPulse 7.7s infinite ease-in-out;
     }
   </style>
+
+  
+
+<style id="touchIndicatorStyle">
+  #widgetTouchOverlay {
+    position: absolute;
+    top: 39%;
+    left: 16.5%;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    transform: translate(-20px, -50%);
+    opacity: 0;
+    pointer-events: none;
+    z-index: 20;
+    transition: top 0.45s cubic-bezier(0.22, 1, 0.36, 1), left 0.45s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.2s ease;
+  }
+  .touch-dot {
+    width: 40px;
+    height: 40px;
+    min-width: 40px;
+    border-radius: 50%;
+    background: rgba(255, 255, 255, 0.72);
+    border: 3px solid #ffd60a;
+    box-shadow: 0 0 0 8px rgba(255, 214, 10, 0.38);
+    transform: scale(1);
+    transition: transform 0.2s ease, box-shadow 0.2s ease;
+  }
+  #widgetTouchOverlay.pressing .touch-dot {
+    transform: scale(0.8);
+    box-shadow: 0 0 0 15px rgba(255, 214, 10, 0.5);
+  }
+  .touch-pill {
+    background: rgba(28, 28, 30, 0.9);
+    color: #ffffff;
+    font-size: 12px;
+    font-weight: 700;
+    padding: 6px 11px;
+    border-radius: 999px;
+    white-space: nowrap;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
+    border: 1px solid rgba(255, 214, 10, 0.6);
+  }
+</style>
 </head>
 <body>
 
@@ -1848,7 +1892,9 @@
     <p id="tutModalDesc" style="margin:0 0 14px; font-size:14px; line-height:1.45; color:#636366;">Touch and hold the Birthdays app icon on your Home Screen, then tap a widget size to transform it instantly.</p>
     <div style="background:#f2f2f7; border-radius:16px; overflow:hidden; margin-bottom:16px; position:relative; aspect-ratio:9/8; max-height:320px; width:100%; display:flex; align-items:center; justify-content:center;">
       <video id="widgetTutorialVideo" src="widget-tutorial.mp4" playsinline webkit-playsinline autoplay loop muted style="width:100%; height:100%; object-fit:cover; object-position:top center; display:block;" onerror="this.style.display='none'; document.getElementById('tutVideoFallback').style.display='flex';"></video>
-      <div id="tutVideoFallback" style="display:none; flex-direction:column; align-items:center; justify-content:center; padding:20px; color:#636366; font-size:13px;">
+      
+        <div id="widgetTouchOverlay"><div class="touch-dot"></div><div id="widgetTouchLabel" class="touch-pill">Maintenir appuyé</div></div>
+        <div id="tutVideoFallback" style="display:none; flex-direction:column; align-items:center; justify-content:center; padding:20px; color:#636366; font-size:13px;">
         <div style="font-size:32px; margin-bottom:6px;">📱✨🎂</div>
         <span id="tutFallbackText">Video file (www/widget-tutorial.mp4) not found.</span>
       </div>
@@ -1891,5 +1937,55 @@
   })();
 </script>
 
+
+  
+
+<script id="syncTouchIndicator">
+  (function() {
+    var v = document.getElementById("widgetTutorialVideo");
+    var overlay = document.getElementById("widgetTouchOverlay");
+    var label = document.getElementById("widgetTouchLabel");
+    if (!v || !overlay || !label) return;
+
+    function isFrench() {
+      var lang = (typeof currentLang !== "undefined" ? currentLang : navigator.language || "fr").toLowerCase();
+      return lang.startsWith("fr");
+    }
+
+    function updateOverlay() {
+      var t = v.currentTime;
+      var fr = isFrench();
+
+      // Phase 1 (0.0s -> 1.5s) : Appui long de ~2s sur l'icône Birthdays en haut à gauche
+      if (t >= 0.0 && t < 2.0) {
+        overlay.style.top = "39%";
+        overlay.style.left = "16.5%";
+        overlay.style.opacity = "1";
+        overlay.classList.add("pressing");
+        label.textContent = fr ? "Maintenir appuyé" : "Touch and hold";
+      }
+      // Phase 2 (1.5s -> 3.4s) : Déplacement en bas à droite vers le widget du milieu
+      else if (t >= 2.0 && t < 3.45) {
+        overlay.style.top = "58%";
+        overlay.style.left = "33%";
+        overlay.style.opacity = "1";
+        label.textContent = fr ? "Sélectionner ce widget" : "Select this widget";
+        if (t >= 2.3 && t <= 3.35) {
+          overlay.classList.add("pressing");
+        } else {
+          overlay.classList.remove("pressing");
+        }
+      }
+      // Phase 3 (3.45s -> fin) : Widget créé, on masque l'indicateur
+      else {
+        overlay.style.opacity = "0";
+        overlay.classList.remove("pressing");
+      }
+    }
+
+    v.addEventListener("timeupdate", updateOverlay);
+    v.addEventListener("play", updateOverlay);
+  })();
+</script>
 </body>
 </html>
