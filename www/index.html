@@ -743,7 +743,13 @@
         appleModalBtn: "Continuer avec Apple", appleModalDontRemind: "Ne me le rappelle plus", appleModalLater: "Plus tard",
         alertAppleNoPlugin: "Plugin Sign in with Apple non détecté.", errAppleNoToken: "Jeton Apple manquant",
         alertAppleLinked: "Compte Apple lié ! Vos anniversaires sont désormais sauvegardés.",
-        alertAppleError: m => `Erreur Apple : ${m}`
+        alertAppleError: m => `Erreur Apple : ${m}`,
+        btnWatchTutorial: "🎬 Voir le tutoriel vidéo",
+        tutTitle: "Ajoutez le widget en 5 secondes",
+        tutDesc: "Maintenez le doigt sur l’icône Birthdays de votre écran d’accueil, puis choisissez directement la taille du widget.",
+        tutVideoMissing: "Enregistrement vidéo (www/widget-tutorial.mp4) prêt à être ajouté.",
+        tutSkip: "Passer",
+        tutDone: "Compris !",
       },
       en: {
         appTitle: "Birthdays", addBtn: "+ Add", loadingWidget: "Loading widget...",
@@ -1954,7 +1960,7 @@
       // Phase 2 (2.0s -> 3.45s) : Déplacement vers le widget du milieu (+2mm droite/haut)
       else if (t >= 2.0 && t < 3.45) {
         overlay.style.top = "54.5%";
-        overlay.style.left = "34.7%";
+        overlay.style.left = "35.6%";
         overlay.style.opacity = "1";
         label.textContent = fr ? "Sélectionner ce widget" : "Select this widget";
         if (t >= 2.3 && t <= 3.35) {
