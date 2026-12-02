@@ -746,7 +746,7 @@
         alertAppleError: m => `Erreur Apple : ${m}`,
         btnWatchTutorial: "🎬 Voir le tutoriel vidéo",
         tutTitle: "Ajoutez le widget en 5 secondes",
-        tutDesc: "Maintenez le doigt sur l’icône Birthdays de votre écran d’accueil, puis choisissez directement la taille du widget.",
+        tutDesc: "Maintenez le doigt sur l’icône Birthdays de votre écran d’accueil, puis touchez le widget du milieu pour le transformer instantanément.",
         tutVideoMissing: "Enregistrement vidéo (www/widget-tutorial.mp4) prêt à être ajouté.",
         tutSkip: "Passer",
         tutDone: "Compris !",
@@ -766,7 +766,7 @@
         widgetGuideSummary: "ℹ️ How to add the widget to your Home Screen?",
         btnWatchTutorial: "🎬 Watch video tutorial",
         tutTitle: "Add the widget in 5 seconds",
-        tutDesc: "Touch and hold the Birthdays app icon on your Home Screen, then tap a widget size to transform it instantly.",
+        tutDesc: "Touch and hold the Birthdays app icon on your Home Screen, then tap the middle widget to transform it instantly.",
         tutVideoMissing: "Video file (www/widget-tutorial.mp4) ready to be placed.",
         tutSkip: "Skip",
         tutDone: "Got it!",
@@ -1895,7 +1895,7 @@
       <button type="button" id="btnSkipTutorialTop" onclick="closeWidgetTutorial()" style="background:none; border:none; color:#8e8e93; font-size:15px; font-weight:600; cursor:pointer; padding:4px 8px;">Skip</button>
     </div>
     <h2 id="tutModalTitle" style="margin:0 0 8px; font-size:20px; font-weight:700; color:#1c1c1e;">Add the widget in 5 seconds</h2>
-    <p id="tutModalDesc" style="margin:0 0 14px; font-size:14px; line-height:1.45; color:#636366;">Touch and hold the Birthdays app icon on your Home Screen, then tap a widget size to transform it instantly.</p>
+    <p id="tutModalDesc" style="margin:0 0 14px; font-size:14px; line-height:1.45; color:#636366;">Touch and hold the Birthdays app icon on your Home Screen, then tap the middle widget to transform it instantly.</p>
     <div style="background:#f2f2f7; border-radius:16px; overflow:hidden; margin-bottom:16px; position:relative; aspect-ratio:9/8; max-height:320px; width:100%; display:flex; align-items:center; justify-content:center;">
       <video id="widgetTutorialVideo" src="widget-tutorial.mp4" playsinline webkit-playsinline muted preload="auto" style="width:100%; height:100%; object-fit:cover; object-position:top center; display:block;" onerror="this.style.display='none'; document.getElementById('tutVideoFallback').style.display='flex';"></video>
       
