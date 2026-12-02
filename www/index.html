@@ -1891,7 +1891,7 @@
     <h2 id="tutModalTitle" style="margin:0 0 8px; font-size:20px; font-weight:700; color:#1c1c1e;">Add the widget in 5 seconds</h2>
     <p id="tutModalDesc" style="margin:0 0 14px; font-size:14px; line-height:1.45; color:#636366;">Touch and hold the Birthdays app icon on your Home Screen, then tap a widget size to transform it instantly.</p>
     <div style="background:#f2f2f7; border-radius:16px; overflow:hidden; margin-bottom:16px; position:relative; aspect-ratio:9/8; max-height:320px; width:100%; display:flex; align-items:center; justify-content:center;">
-      <video id="widgetTutorialVideo" src="widget-tutorial.mp4" playsinline webkit-playsinline autoplay loop muted style="width:100%; height:100%; object-fit:cover; object-position:top center; display:block;" onerror="this.style.display='none'; document.getElementById('tutVideoFallback').style.display='flex';"></video>
+      <video id="widgetTutorialVideo" src="widget-tutorial.mp4" playsinline webkit-playsinline muted preload="auto" style="width:100%; height:100%; object-fit:cover; object-position:top center; display:block;" onerror="this.style.display='none'; document.getElementById('tutVideoFallback').style.display='flex';"></video>
       
         <div id="widgetTouchOverlay"><div class="touch-dot"></div><div id="widgetTouchLabel" class="touch-pill">Maintenir appuyé</div></div>
         <div id="tutVideoFallback" style="display:none; flex-direction:column; align-items:center; justify-content:center; padding:20px; color:#636366; font-size:13px;">
@@ -1905,58 +1905,45 @@
     </div>
   </div>
 </div>
-<script id="widgetTutorialScript">
-  window.openWidgetTutorial = function(manual) {
-    var modal = document.getElementById("widgetTutorialModal");
-    var video = document.getElementById("widgetTutorialVideo");
-    if (!modal) return;
-    if (typeof applyStaticTranslations === "function") {
-      try { applyStaticTranslations(); } catch (e) {}
-    }
-    modal.style.display = "flex";
-    if (video && video.style.display !== "none") {
-      video.currentTime = 0;
-      video.play().catch(function() {});
-    }
-  };
 
-  window.closeWidgetTutorial = function() {
-    var modal = document.getElementById("widgetTutorialModal");
-    var video = document.getElementById("widgetTutorialVideo");
-    if (video) video.pause();
-    if (modal) modal.style.display = "none";
-    try { localStorage.setItem("birthdays_widget_tutorial_seen_v1", "1"); } catch (e) {}
-  };
-
-  (function initWidgetTutorial() {
-    var seen = false;
-    try { seen = !!localStorage.getItem("birthdays_widget_tutorial_seen_v1"); } catch (e) {}
-    if (!seen) {
-      setTimeout(function() { window.openWidgetTutorial(false); }, 500);
-    }
-  })();
-</script>
 
 
   
 
-<script id="syncTouchIndicator">
+
+
+<script id="widgetTutorialScript">
   (function() {
-    var v = document.getElementById("widgetTutorialVideo");
-    var overlay = document.getElementById("widgetTouchOverlay");
-    var label = document.getElementById("widgetTouchLabel");
-    if (!v || !overlay || !label) return;
+    var holdTimer = null;
+    var tickTimer = null;
+    var isHolding = false;
 
     function isFrench() {
       var lang = (typeof currentLang !== "undefined" ? currentLang : navigator.language || "fr").toLowerCase();
       return lang.startsWith("fr");
     }
 
-    function updateOverlay() {
-      var t = v.currentTime;
+    function hideOverlay() {
+      var overlay = document.getElementById("widgetTouchOverlay");
+      if (overlay) {
+        overlay.style.opacity = "0";
+        overlay.classList.remove("pressing");
+      }
+    }
+
+    function renderOverlayForTime(t) {
+      var overlay = document.getElementById("widgetTouchOverlay");
+      var label = document.getElementById("widgetTouchLabel");
+      if (!overlay || !label) return;
+
+      if (isHolding) {
+        hideOverlay();
+        return;
+      }
+
       var fr = isFrench();
 
-      // Phase 1 (0.0s -> 1.5s) : Appui long de ~2s sur l'icône Birthdays en haut à gauche
+      // Phase 1 (0.0s -> 2.0s) : Appui long sur l'icône Birthdays
       if (t >= 0.0 && t < 2.0) {
         overlay.style.top = "39%";
         overlay.style.left = "16.5%";
@@ -1964,10 +1951,10 @@
         overlay.classList.add("pressing");
         label.textContent = fr ? "Maintenir appuyé" : "Touch and hold";
       }
-      // Phase 2 (1.5s -> 3.4s) : Déplacement en bas à droite vers le widget du milieu
+      // Phase 2 (2.0s -> 3.45s) : Déplacement vers le widget du milieu (+2mm droite/haut)
       else if (t >= 2.0 && t < 3.45) {
-        overlay.style.top = "58%";
-        overlay.style.left = "33%";
+        overlay.style.top = "54.5%";
+        overlay.style.left = "34.7%";
         overlay.style.opacity = "1";
         label.textContent = fr ? "Sélectionner ce widget" : "Select this widget";
         if (t >= 2.3 && t <= 3.35) {
@@ -1976,15 +1963,97 @@
           overlay.classList.remove("pressing");
         }
       }
-      // Phase 3 (3.45s -> fin) : Widget créé, on masque l'indicateur
+      // Phase 3 (3.45s -> fin) : Widget affiché, on masque le disque
       else {
-        overlay.style.opacity = "0";
-        overlay.classList.remove("pressing");
+        hideOverlay();
       }
     }
 
-    v.addEventListener("timeupdate", updateOverlay);
-    v.addEventListener("play", updateOverlay);
+    function startStaticHoldCycle() {
+      var video = document.getElementById("widgetTutorialVideo");
+      if (!video || video.style.display === "none") return;
+
+      if (holdTimer) clearTimeout(holdTimer);
+      isHolding = true;
+      hideOverlay();
+
+      video.pause();
+      try { video.currentTime = 0.05; } catch (e) {}
+
+      // Affiche la 1re image (écran iPhone) immédiatement sans démarrer l'animation
+      var p = video.play();
+      if (p && typeof p.then === "function") {
+        p.then(function() {
+          if (isHolding) {
+            video.pause();
+            try { video.currentTime = 0.05; } catch (e) {}
+          }
+        }).catch(function() {});
+      }
+
+      // Après 2.0s statiques, démarre la vidéo et affiche le disque + instructions
+      holdTimer = setTimeout(function() {
+        isHolding = false;
+        try { video.currentTime = 0.05; } catch (e) {}
+        renderOverlayForTime(0.05);
+        video.play().catch(function() {});
+      }, 2000);
+    }
+
+    function startTickWatcher() {
+      if (tickTimer) clearInterval(tickTimer);
+      tickTimer = setInterval(function() {
+        var modal = document.getElementById("widgetTutorialModal");
+        var video = document.getElementById("widgetTutorialVideo");
+        if (!modal || modal.style.display === "none" || !video) return;
+
+        if (isHolding) {
+          hideOverlay();
+          return;
+        }
+
+        renderOverlayForTime(video.currentTime);
+
+        // Détecte la fin de la vidéo (ou ended) et relance le cycle avec 2s statiques
+        if (video.ended || (video.duration && video.currentTime >= video.duration - 0.15)) {
+          startStaticHoldCycle();
+        }
+      }, 80);
+    }
+
+    window.openWidgetTutorial = function() {
+      var modal = document.getElementById("widgetTutorialModal");
+      if (!modal) return;
+      if (typeof applyStaticTranslations === "function") {
+        try { applyStaticTranslations(); } catch (e) {}
+      }
+      modal.style.display = "flex";
+      startStaticHoldCycle();
+      startTickWatcher();
+    };
+
+    window.closeWidgetTutorial = function() {
+      if (holdTimer) clearTimeout(holdTimer);
+      if (tickTimer) clearInterval(tickTimer);
+      isHolding = false;
+      hideOverlay();
+      var modal = document.getElementById("widgetTutorialModal");
+      var video = document.getElementById("widgetTutorialVideo");
+      if (video) {
+        video.pause();
+        try { video.currentTime = 0.05; } catch (e) {}
+      }
+      if (modal) modal.style.display = "none";
+      try { localStorage.setItem("birthdays_widget_tutorial_seen_v1", "1"); } catch (e) {}
+    };
+
+    (function initWidgetTutorial() {
+      var seen = false;
+      try { seen = !!localStorage.getItem("birthdays_widget_tutorial_seen_v1"); } catch (e) {}
+      if (!seen) {
+        setTimeout(function() { window.openWidgetTutorial(); }, 500);
+      }
+    })();
   })();
 </script>
 </body>
