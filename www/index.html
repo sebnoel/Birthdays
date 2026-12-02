@@ -396,6 +396,31 @@
     }
     .modal-header h2 { margin: 0; font-size: 18px; }
   </style>
+
+  <style>
+    @keyframes touchPulse {
+      0%, 8%   { opacity: 0; transform: translate(-50%, -50%) scale(1.4); }
+      12%      { opacity: 1; transform: translate(-50%, -50%) scale(0.95); }
+      18%, 38% { opacity: 1; transform: translate(-50%, -50%) scale(0.85); box-shadow: 0 0 0 10px rgba(255, 214, 10, 0.35); }
+      44%      { opacity: 0; transform: translate(-50%, -50%) scale(1.2); }
+      52%      { opacity: 0; top: 44%; left: 58%; transform: translate(-50%, -50%) scale(1.3); }
+      58%, 68% { opacity: 1; top: 44%; left: 58%; transform: translate(-50%, -50%) scale(0.88); box-shadow: 0 0 0 10px rgba(255, 214, 10, 0.35); }
+      75%, 100%{ opacity: 0; top: 44%; left: 58%; transform: translate(-50%, -50%) scale(1.2); }
+    }
+    .touch-indicator {
+      position: absolute;
+      top: 38%;
+      left: 22%;
+      width: 38px;
+      height: 38px;
+      border-radius: 50%;
+      background: rgba(255, 255, 255, 0.55);
+      border: 3px solid #ffd60a;
+      pointer-events: none;
+      z-index: 5;
+      animation: touchPulse 7.7s infinite ease-in-out;
+    }
+  </style>
 </head>
 <body>
 
@@ -467,6 +492,7 @@
           </ol>
         </div>
       </details>
+      <button type="button" id="btnOpenWidgetTutorial" onclick="openWidgetTutorial(true)" style="margin-top: 12px; width: 100%; background: #f2f2f7; color: #007aff; border: none; padding: 11px; border-radius: 10px; font-weight: 600; font-size: 14px; cursor: pointer;">🎬 Voir le tutoriel vidéo</button>
     </div>
 
     <div class="section-title">Notifications</div>
@@ -688,6 +714,12 @@
         rowsCount: n => `${n} rows`, lblFirstRow: "First row",
         firstRowPast: "Most recent past birthday", firstRowNext: "Next upcoming birthday",
         widgetGuideSummary: "ℹ️ How to add the widget to your Home Screen?",
+        btnWatchTutorial: "🎬 Watch video tutorial",
+        tutTitle: "Add the widget in 5 seconds",
+        tutDesc: "Touch and hold the Birthdays app icon on your Home Screen, then tap a widget size to transform it instantly.",
+        tutVideoMissing: "Video file (www/widget-tutorial.mp4) ready to be placed.",
+        tutSkip: "Skip",
+        tutDone: "Got it!",
         widgetGuideFast: "<strong>Quick option (iOS 18+):</strong> Touch and hold the <strong>Birthdays</strong> app icon on your Home Screen, then tap the widget icon in the menu.",
         widgetGuideClassic: "<strong>Classic method:</strong>",
         widgetGuideStep1: "Touch and hold an empty area on your Home Screen.",
@@ -836,6 +868,13 @@
       sT("#appleLinkModal button:first-of-type span:last-child", t("appleModalBtn"));
       sT("#appleDontRemindRow span", t("appleModalDontRemind"));
       sT("#appleLinkModal button:last-of-type", t("appleModalLater"));
+      sT("#btnOpenWidgetTutorial", t("btnWatchTutorial"));
+      sT("#tutModalTitle", t("tutTitle"));
+      sT("#tutModalDesc", t("tutDesc"));
+      sT("#tutFallbackText", t("tutVideoMissing"));
+      sT("#btnSkipTutorialTop", t("tutSkip"));
+      sT("#btnSkipTutorialBottom", t("tutSkip"));
+      sT("#btnDoneTutorial", t("tutDone"));
     }
 
     const SUPABASE_URL = "https://fjxtckuxjvzrucuizdav.supabase.co";
@@ -1797,5 +1836,60 @@
   setTimeout(window.refreshAppleLinkUI, 600);
 
 </script>
+
+  
+
+<div id="widgetTutorialModal" style="display:none; position:fixed; inset:0; background:rgba(0,0,0,0.65); backdrop-filter:blur(6px); -webkit-backdrop-filter:blur(6px); z-index:99999; align-items:center; justify-content:center; padding:20px;">
+  <div style="background:#ffffff; border-radius:22px; max-width:360px; width:100%; padding:20px; box-shadow:0 20px 40px rgba(0,0,0,0.28); text-align:center;">
+    <div style="display:flex; justify-content:flex-end; margin-bottom:4px;">
+      <button type="button" id="btnSkipTutorialTop" onclick="closeWidgetTutorial()" style="background:none; border:none; color:#8e8e93; font-size:15px; font-weight:600; cursor:pointer; padding:4px 8px;">Skip</button>
+    </div>
+    <h2 id="tutModalTitle" style="margin:0 0 8px; font-size:20px; font-weight:700; color:#1c1c1e;">Add the widget in 5 seconds</h2>
+    <p id="tutModalDesc" style="margin:0 0 14px; font-size:14px; line-height:1.45; color:#636366;">Touch and hold the Birthdays app icon on your Home Screen, then tap a widget size to transform it instantly.</p>
+    <div style="background:#f2f2f7; border-radius:16px; overflow:hidden; margin-bottom:16px; position:relative; aspect-ratio:4/3; max-height:240px; width:100%; display:flex; align-items:center; justify-content:center;">
+      <video id="widgetTutorialVideo" src="widget-tutorial.mp4" playsinline webkit-playsinline autoplay loop muted style="width:100%; height:100%; object-fit:cover; object-position:top center; display:block;" onerror="this.style.display='none'; document.getElementById('tutVideoFallback').style.display='flex';"></video>
+      <div id="tutVideoFallback" style="display:none; flex-direction:column; align-items:center; justify-content:center; padding:20px; color:#636366; font-size:13px;">
+        <div style="font-size:32px; margin-bottom:6px;">📱✨🎂</div>
+        <span id="tutFallbackText">Video file (www/widget-tutorial.mp4) not found.</span>
+      </div>
+    </div>
+    <div style="display:flex; gap:10px;">
+      <button type="button" id="btnSkipTutorialBottom" onclick="closeWidgetTutorial()" style="flex:1; background:#f2f2f7; color:#3a3a3c; border:none; padding:13px; border-radius:12px; font-weight:600; font-size:15px; cursor:pointer;">Skip</button>
+      <button type="button" id="btnDoneTutorial" onclick="closeWidgetTutorial()" style="flex:1; background:#007aff; color:#ffffff; border:none; padding:13px; border-radius:12px; font-weight:600; font-size:15px; cursor:pointer;">Got it!</button>
+    </div>
+  </div>
+</div>
+<script id="widgetTutorialScript">
+  window.openWidgetTutorial = function(manual) {
+    var modal = document.getElementById("widgetTutorialModal");
+    var video = document.getElementById("widgetTutorialVideo");
+    if (!modal) return;
+    if (typeof applyStaticTranslations === "function") {
+      try { applyStaticTranslations(); } catch (e) {}
+    }
+    modal.style.display = "flex";
+    if (video && video.style.display !== "none") {
+      video.currentTime = 0;
+      video.play().catch(function() {});
+    }
+  };
+
+  window.closeWidgetTutorial = function() {
+    var modal = document.getElementById("widgetTutorialModal");
+    var video = document.getElementById("widgetTutorialVideo");
+    if (video) video.pause();
+    if (modal) modal.style.display = "none";
+    try { localStorage.setItem("birthdays_widget_tutorial_seen_v1", "1"); } catch (e) {}
+  };
+
+  (function initWidgetTutorial() {
+    var seen = false;
+    try { seen = !!localStorage.getItem("birthdays_widget_tutorial_seen_v1"); } catch (e) {}
+    if (!seen) {
+      setTimeout(function() { window.openWidgetTutorial(false); }, 500);
+    }
+  })();
+</script>
+
 </body>
 </html>
