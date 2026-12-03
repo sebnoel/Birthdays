@@ -563,6 +563,9 @@
       <button id="btnSettingsAppleLink" onclick="linkAccountWithApple()" style="background:#000; color:#fff; display:flex; align-items:center; justify-content:center; gap:8px;">
         <span></span> <span id="btnSettingsAppleLabel">Lier ou restaurer avec Apple</span>
       </button>
+      <button type="button" id="btnDeleteAccount" onclick="deleteAccountAndData()" style="margin-top:10px; background:transparent; color:#ff3b30; border:1px solid rgba(255,59,48,0.35); font-size:14px; font-weight:600;">
+        Supprimer mon compte et mes données
+      </button>
     </div>
 
     <div class="section-title">Exporter & Partager</div>
@@ -578,7 +581,7 @@
       </p>
       <input type="url" id="sheetUrl" placeholder="Lien Google Sheets ou OneDrive..." style="margin-bottom:8px;" />
       <button onclick="importFromUrl()" style="margin-bottom:10px;">Importer depuis le lien</button>
-      <input type="file" id="localFile" accept=".xlsx,.xls,.csv" style="display:none" onchange="importFromLocalFile(event)" />
+      <input type="file" id="localFile" accept=".xlsx,.xls,.csv,text/csv,text/plain,*/*" style="display:none" onchange="importFromLocalFile(event)" />
       <button class="secondary" onclick="document.getElementById('localFile').click()">Choisir un fichier (.xlsx, .csv)</button>
     </div>
   </div>
@@ -601,6 +604,9 @@
       <div class="grid-2">
         <input id="firstName" placeholder="Prénom *" />
         <input id="lastName" placeholder="Nom" />
+      </div>
+      <div style="display:flex; justify-content:flex-end; margin-bottom:8px;">
+        <button type="button" id="btnOpenQuickToday" class="secondary" onclick="openQuickTodayModal()" style="width:auto; padding:6px 12px; font-size:13px; border-radius:999px; background:#eef6ff; color:var(--primary); font-weight:600;">📅 Aujourd'hui</button>
       </div>
       <div class="grid-3">
         <input id="birthDay" type="number" min="1" max="31" placeholder="Jour *" />
@@ -629,6 +635,25 @@
         </div>
         <button onclick="saveBirthday()">Enregistrer</button>
       </div>
+    </div>
+  </div>
+
+  
+  <div id="quickTodayModal" onclick="if(event.target===this) closeQuickTodayModal()" style="display:none; position:fixed; inset:0; background:rgba(0,0,0,0.5); z-index:60; align-items:center; justify-content:center; padding:20px;">
+    <div style="background:var(--card); border-radius:20px; width:100%; max-width:340px; padding:20px; box-shadow:0 16px 36px rgba(0,0,0,0.24);">
+      <div class="modal-header" style="margin-bottom:14px;">
+        <h2 id="quickModalTitle" style="margin:0; font-size:18px;">Ajout rapide</h2>
+        <button type="button" id="btnCloseQuickToday" class="secondary" style="width:auto; padding:6px 12px;" onclick="closeQuickTodayModal()">Fermer</button>
+      </div>
+      <div style="margin-bottom:12px;">
+        <label id="quickLblDay" for="quickDayOffset" style="display:block; font-size:13px; font-weight:600; color:var(--muted); margin-bottom:5px;">Quand ?</label>
+        <select id="quickDayOffset"></select>
+      </div>
+      <div style="margin-bottom:16px;">
+        <label id="quickLblAge" for="quickAgeSelect" style="display:block; font-size:13px; font-weight:600; color:var(--muted); margin-bottom:5px;">Âge fêté</label>
+        <select id="quickAgeSelect"></select>
+      </div>
+      <button type="button" id="btnApplyQuickToday" onclick="applyQuickToday()">Valider</button>
     </div>
   </div>
 
@@ -750,6 +775,22 @@
         tutVideoMissing: "Enregistrement vidéo (www/widget-tutorial.mp4) prêt à être ajouté.",
         tutSkip: "Passer",
         tutDone: "Compris !",
+        btnQuickToday: "📅 Aujourd'hui",
+        quickModalTitle: "Ajout rapide",
+        quickLblDay: "Quand ?",
+        quickLblAge: "Âge fêté",
+        quickAgeUnknown: "Je ne sais pas",
+        quickDayBeforeYesterday: "Avant-hier",
+        quickYesterday: "Hier",
+        quickToday: "Aujourd'hui",
+        quickTomorrow: "Demain",
+        quickDayAfterTomorrow: "Après-demain",
+        quickDaysAgo: d => `Il y a ${d} jours`,
+        quickInDays: d => `Dans ${d} jours`,
+        quickApply: "Valider",
+        btnDeleteAccount: "Supprimer mon compte et mes données",
+        confirmDeleteAccount: "Voulez-vous vraiment supprimer définitivement votre compte ainsi que tous vos anniversaires enregistrés ? Cette action est irréversible.",
+        alertAccountDeleted: "Votre compte et toutes vos données ont été supprimés.",
       },
       en: {
         appTitle: "Birthdays", addBtn: "+ Add", loadingWidget: "Loading widget...",
@@ -770,6 +811,22 @@
         tutVideoMissing: "Video file (www/widget-tutorial.mp4) ready to be placed.",
         tutSkip: "Skip",
         tutDone: "Got it!",
+        btnQuickToday: "📅 Today",
+        quickModalTitle: "Quick Date",
+        quickLblDay: "When?",
+        quickLblAge: "Age turning",
+        quickAgeUnknown: "I don't know",
+        quickDayBeforeYesterday: "Day before yesterday",
+        quickYesterday: "Yesterday",
+        quickToday: "Today",
+        quickTomorrow: "Tomorrow",
+        quickDayAfterTomorrow: "Day after tomorrow",
+        quickDaysAgo: d => `${d} days ago`,
+        quickInDays: d => `In ${d} days`,
+        quickApply: "Confirm",
+        btnDeleteAccount: "Delete my account and data",
+        confirmDeleteAccount: "Are you sure you want to permanently delete your account and all saved birthdays? This action cannot be undone.",
+        alertAccountDeleted: "Your account and all your data have been deleted.",
         widgetGuideFast: "<strong>Quick option (iOS 18+):</strong> Touch and hold the <strong>Birthdays</strong> app icon on your Home Screen, then tap the widget icon in the menu.",
         widgetGuideClassic: "<strong>Classic method:</strong>",
         widgetGuideStep1: "Touch and hold an empty area on your Home Screen.",
@@ -925,6 +982,13 @@
       sT("#btnSkipTutorialTop", t("tutSkip"));
       sT("#btnSkipTutorialBottom", t("tutSkip"));
       sT("#btnDoneTutorial", t("tutDone"));
+      sT("#btnOpenQuickToday", t("btnQuickToday"));
+      sT("#quickModalTitle", t("quickModalTitle"));
+      sT("#btnCloseQuickToday", t("btnClose"));
+      sT("#quickLblDay", t("quickLblDay"));
+      sT("#quickLblAge", t("quickLblAge"));
+      sT("#btnApplyQuickToday", t("quickApply"));
+      sT("#btnDeleteAccount", t("btnDeleteAccount"));
     }
 
     const SUPABASE_URL = "https://fjxtckuxjvzrucuizdav.supabase.co";
@@ -972,6 +1036,76 @@
       });
     }
 
+    
+    function formatRelativeDayLabel(offset) {
+      if (offset === -2) return t("quickDayBeforeYesterday");
+      if (offset === -1) return t("quickYesterday");
+      if (offset === 0) return t("quickToday");
+      if (offset === 1) return t("quickTomorrow");
+      if (offset === 2) return t("quickDayAfterTomorrow");
+      return offset < 0 ? t("quickDaysAgo", Math.abs(offset)) : t("quickInDays", offset);
+    }
+
+    function openQuickTodayModal() {
+      const daySel = document.getElementById("quickDayOffset");
+      const ageSel = document.getElementById("quickAgeSelect");
+      if (!daySel || !ageSel) return;
+
+      const fmtShort = new Intl.DateTimeFormat(APP_LANG === "fr" ? "fr-FR" : "en-US", { day: "numeric", month: "short" });
+      const now = new Date();
+      const base = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+
+      // Liste 1 : -30 jours (hier, avant-hier...) -> 0 (Aujourd'hui) -> +30 jours (demain, après-demain...)
+      daySel.innerHTML = "";
+      for (let offset = -30; offset <= 30; offset++) {
+        const d = new Date(base);
+        d.setDate(base.getDate() + offset);
+        const opt = document.createElement("option");
+        opt.value = String(offset);
+        opt.textContent = `${formatRelativeDayLabel(offset)} (${fmtShort.format(d)})`;
+        if (offset === 0) opt.selected = true;
+        daySel.appendChild(opt);
+      }
+
+      // Liste 2 : "Je ne sais pas" en haut, puis 0 à 120 ans avec 18 sélectionné par défaut
+      ageSel.innerHTML = "";
+      const unknownOpt = document.createElement("option");
+      unknownOpt.value = "";
+      unknownOpt.textContent = t("quickAgeUnknown");
+      ageSel.appendChild(unknownOpt);
+
+      for (let age = 0; age <= 120; age++) {
+        const opt = document.createElement("option");
+        opt.value = String(age);
+        opt.textContent = t("ageUnit", age);
+        if (age === 18) opt.selected = true;
+        ageSel.appendChild(opt);
+      }
+
+      document.getElementById("quickTodayModal").style.display = "flex";
+    }
+
+    function closeQuickTodayModal() {
+      const m = document.getElementById("quickTodayModal");
+      if (m) m.style.display = "none";
+    }
+
+    function applyQuickToday() {
+      const offset = parseInt(document.getElementById("quickDayOffset").value || "0", 10);
+      const ageVal = document.getElementById("quickAgeSelect").value;
+
+      const now = new Date();
+      const target = new Date(now.getFullYear(), now.getMonth(), now.getDate() + offset);
+
+      document.getElementById("birthDay").value = target.getDate();
+      document.getElementById("birthMonth").value = String(target.getMonth() + 1);
+      document.getElementById("birthYear").value = ageVal !== "" ? String(target.getFullYear() - parseInt(ageVal, 10)) : "";
+
+      closeQuickTodayModal();
+      const firstNameInput = document.getElementById("firstName");
+      if (firstNameInput) firstNameInput.focus();
+    }
+  
     function openAddModal() {
       document.getElementById("modalTitle").textContent = t("modalNewTitle");
       document.getElementById("editId").value = "";
@@ -1465,12 +1599,58 @@
       }).join("\n");
 
       const csvContent = "\uFEFF" + header + lines;
+      const fileName = APP_LANG === "fr" ? "anniversaires.csv" : "birthdays.csv";
+
+      try {
+        const Filesystem = window.Capacitor?.Plugins?.Filesystem;
+        const Share = window.Capacitor?.Plugins?.Share;
+
+        if (Filesystem && Share) {
+          const base64Data = btoa(unescape(encodeURIComponent(csvContent)));
+          const saved = await Filesystem.writeFile({
+            path: fileName,
+            data: base64Data,
+            directory: "CACHE"
+          });
+          await Share.share({
+            title: fileName,
+            url: saved.uri
+          });
+          return;
+        }
+
+        // Partage natif d'un vrai objet File (.csv) supporté par WKWebView iOS 15+
+        if (typeof File !== "undefined" && navigator.canShare) {
+          const csvFile = new File([csvContent], fileName, { type: "text/csv;charset=utf-8" });
+          if (navigator.canShare({ files: [csvFile] })) {
+            await navigator.share({
+              title: fileName,
+              files: [csvFile]
+            });
+            return;
+          }
+        }
+
+        if (Share) {
+          await Share.share({
+            title: fileName,
+            text: csvContent
+          });
+          return;
+        }
+      } catch (e) {
+        if (e && e.message && /cancel|abort/i.test(e.message)) return;
+      }
+
+      // Fallback navigateur web classique
       const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = url;
-      a.download = "anniversaires.csv";
+      a.download = fileName;
+      document.body.appendChild(a);
       a.click();
+      document.body.removeChild(a);
       URL.revokeObjectURL(url);
     }
 
@@ -1681,7 +1861,8 @@
       if (!file) return;
       try {
         const buffer = await file.arrayBuffer();
-        const isCsv = file.name.toLowerCase().endsWith(".csv");
+        const lowerName = file.name.toLowerCase();
+        const isCsv = !lowerName.endsWith(".xlsx") && !lowerName.endsWith(".xls");
         const rows = parseSheetBuffer(buffer, isCsv);
         await processWorkbookRows(rows);
       } catch (err) {
@@ -1880,6 +2061,58 @@
       badge.textContent = t("statusActive"); badge.style.background = "#dcfce7"; badge.style.color = "#15803d"; desc.textContent = t("descLinked"); label.textContent = t("btnSyncApple");
     } else {
       badge.textContent = t("statusNotLinked"); badge.style.background = "#f2f2f7"; badge.style.color = "#8e8e93"; desc.textContent = t("descNotLinked"); label.textContent = t("btnLinkApple");
+    }
+  };
+
+  
+  window.deleteAccountAndData = async function() {
+    if (!confirm(t("confirmDeleteAccount"))) return;
+    try {
+      var sessionRes = await db.auth.getSession();
+      var user = sessionRes.data && sessionRes.data.session && sessionRes.data.session.user;
+
+      if (user) {
+        await db.from("birthdays").delete().eq("user_id", user.id);
+        try { await db.rpc("delete_user"); } catch (e) {}
+        try { await db.auth.signOut(); } catch (e) {}
+      }
+
+      // Effacer toutes les données locales et vider le widget iOS
+      localStorage.removeItem("bday_apple_linked");
+      localStorage.removeItem("bday_dont_remind_apple");
+      localStorage.removeItem("bday_reminded_7d");
+      localStorage.removeItem("bday_first_launch_at");
+      allBirthdays = [];
+      selectedIds.clear();
+
+      if (window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.WidgetBridge) {
+        try {
+          var rowCount = parseInt(document.getElementById("widgetRowCount")?.value || "3", 10);
+          var firstRowMode = document.getElementById("widgetFirstRow")?.value || "past";
+          var theme = document.getElementById("widgetTheme")?.value || "yellow";
+          await window.Capacitor.Plugins.WidgetBridge.saveWidgetData({
+            json: JSON.stringify({
+              rows: [],
+              birthdays: [],
+              rowCount: rowCount,
+              firstRowMode: firstRowMode,
+              theme: theme,
+              updatedAt: new Date().toTimeString().slice(0, 8)
+            })
+          });
+        } catch (e) {}
+      } catch (e) {}
+      }
+
+      // Recréer une session anonyme vierge et rafraîchir l'interface
+      await db.auth.signInAnonymously();
+      if (window.refreshAppleLinkUI) await window.refreshAppleLinkUI();
+      renderUI();
+      updateWidgetAndNotifications();
+      alert(t("alertAccountDeleted"));
+      switchTab("home");
+    } catch (e) {
+      alert(e && e.message ? e.message : "Error");
     }
   };
 
