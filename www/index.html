@@ -510,7 +510,7 @@
       <div class="setting-row" style="margin-bottom:10px;">
         <span style="font-size:15px; font-weight:500;">Nombre de lignes</span>
         <select id="widgetRowCount" onchange="saveWidgetSettings()" style="max-width:120px;">
-          <option value="3">3 lignes</option>
+          <option value="3" selected>3 lignes</option>
           <option value="4">4 lignes</option>
           <option value="5">5 lignes</option>
         </select>
@@ -563,7 +563,7 @@
       <button id="btnSettingsAppleLink" onclick="linkAccountWithApple()" style="background:#000; color:#fff; display:flex; align-items:center; justify-content:center; gap:8px;">
         <span></span> <span id="btnSettingsAppleLabel">Lier ou restaurer avec Apple</span>
       </button>
-      <button type="button" id="btnDeleteAccount" onclick="deleteAccountAndData()" style="margin-top:10px; background:transparent; color:#ff3b30; border:1px solid rgba(255,59,48,0.35); font-size:14px; font-weight:600;">
+      <button type="button" id="btnDeleteAccount" onclick="openDeleteAccountModal()" style="margin-top:10px; background:transparent; color:#ff3b30; border:1px solid rgba(255,59,48,0.35); font-size:14px; font-weight:600;">
         Supprimer mon compte et mes données
       </button>
     </div>
@@ -972,9 +972,13 @@
 
       sT("#appleModalTitle", t("appleModalTitle"));
       sT("#appleLinkModal p", t("appleModalDesc"));
-      sT("#appleLinkModal button:first-of-type span:last-child", t("appleModalBtn"));
+      const appleBtns = document.querySelectorAll("#appleLinkModal button");
+      if (appleBtns[0]) {
+        const lbl = appleBtns[0].querySelector("span:last-child");
+        if (lbl) lbl.textContent = t("appleModalBtn");
+      }
       sT("#appleDontRemindRow span", t("appleModalDontRemind"));
-      sT("#appleLinkModal button:last-of-type", t("appleModalLater"));
+      if (appleBtns[1]) appleBtns[1].textContent = t("appleModalLater");
       sT("#btnOpenWidgetTutorial", t("btnWatchTutorial"));
       sT("#tutModalTitle", t("tutTitle"));
       sT("#tutModalDesc", t("tutDesc"));
@@ -1159,7 +1163,7 @@
     async function pullSettingsFromCloud() {
       try {
         if (typeof db === "undefined" || !db.auth) return;
-        const { data: { user } } = await db.auth.getUser();
+        const user = await ensureUser();
         const s = user && user.user_metadata && user.user_metadata.settings;
         if (!s) return;
 
@@ -1209,12 +1213,27 @@
       await loadBirthdays();
     }
 
+    async function ensureUser() {
+      let { data: { user } } = await db.auth.getUser();
+      if (!user) {
+        const { data, error } = await db.auth.signInAnonymously();
+        if (error) throw new Error(error.message);
+        user = data?.user || null;
+      }
+      if (!user) throw new Error("Session utilisateur indisponible (vérifiez votre connexion Internet).");
+      return user;
+    }
+
     async function loadBirthdays() {
       const { data, error } = await db.from("birthdays").select("*");
       if (error) return alert(error.message);
       allBirthdays = data || [];
+      // [WidgetSyncGuaranteed]
+      if (typeof updateWidgetAndNotifications === "function") {
+        await updateWidgetAndNotifications();
+      }
       renderUI();
-      updateWidgetAndNotifications();
+      await updateWidgetAndNotifications();
     }
 
     async function saveBirthday() {
@@ -1238,7 +1257,7 @@
           .eq("id", editId);
         if (error) return alert(error.message);
       } else {
-        const { data: { user } } = await db.auth.getUser();
+        const user = await ensureUser();
         const { error } = await db.from("birthdays").insert([{
           user_id: user.id, first_name, last_name, birth_day, birth_month, birth_year, group_name
         }]);
@@ -1518,30 +1537,49 @@
       }).join("");
     }
 
+    function getWidgetBridge() {
+      if (window.Capacitor?.Plugins?.WidgetBridge) return window.Capacitor.Plugins.WidgetBridge;
+      if (window.Capacitor?.registerPlugin) {
+        if (!window._widgetBridgeCached) {
+          window._widgetBridgeCached = window.Capacitor.registerPlugin("WidgetBridge");
+        }
+        return window._widgetBridgeCached;
+      }
+      return null;
+    }
+
     async function updateWidgetAndNotifications() {
       const rows = buildWidgetRows();
       renderWidgetPreview(rows);
 
-      if (window.Capacitor?.Plugins?.WidgetBridge) {
-        const rowCount = parseInt(document.getElementById("widgetRowCount")?.value || "3", 10);
-        const firstRowMode = document.getElementById("widgetFirstRow")?.value || "past";
-        const theme = document.getElementById("widgetTheme")?.value || "yellow";
-        const rawBirthdays = allBirthdays.map(b => ({
-          first_name: b.first_name,
-          birth_day: b.birth_day,
-          birth_month: b.birth_month,
-          birth_year: b.birth_year || null
-        }));
-        await window.Capacitor.Plugins.WidgetBridge.saveWidgetData({
-          json: JSON.stringify({
-            rows,
-            birthdays: rawBirthdays,
-            rowCount,
-            firstRowMode,
-            theme,
-            updatedAt: new Date().toTimeString().slice(0, 8)
-          })
-        });
+      const rowCount = parseInt(document.getElementById("widgetRowCount")?.value || "3", 10);
+      const firstRowMode = document.getElementById("widgetFirstRow")?.value || "past";
+      const theme = document.getElementById("widgetTheme")?.value || "yellow";
+      const rawBirthdays = (typeof allBirthdays !== "undefined" ? allBirthdays : []).map(b => ({
+        first_name: b.first_name,
+        birth_day: b.birth_day,
+        birth_month: b.birth_month,
+        birth_year: b.birth_year || null
+      }));
+
+      const widgetPayloadJson = JSON.stringify({
+        rows,
+        birthdays: rawBirthdays,
+        rowCount,
+        firstRowMode,
+        theme,
+        updatedAt: new Date().toTimeString().slice(0, 8)
+      });
+
+      if (typeof window.__nativeWidgetSync === "function") {
+        window.__nativeWidgetSync(widgetPayloadJson, false);
+      } else if (window.webkit?.messageHandlers?.widgetSync) {
+        window.webkit.messageHandlers.widgetSync.postMessage({ payload: widgetPayloadJson, allowEmpty: false });
+      }
+      if (getWidgetBridge()) {
+        try {
+          await getWidgetBridge().saveWidgetData({ json: widgetPayloadJson });
+        } catch (e) {}
       }
 
       const Notifs = window.Capacitor?.Plugins?.LocalNotifications;
@@ -1696,7 +1734,7 @@
       if (error || !data) return alert(t("alertInvalidLink"));
 
       if (confirm(t("confirmImportShared", data.payload.length))) {
-        const { data: { user } } = await db.auth.getUser();
+        const user = await ensureUser();
         const rows = data.payload.map(item => ({ ...item, user_id: user.id }));
         await db.from("birthdays").insert(rows);
         await loadBirthdays();
@@ -1768,7 +1806,7 @@
         return alert(t("alertMissingCols"));
       }
 
-      const { data: { user } } = await db.auth.getUser();
+      const user = await ensureUser();
       const { data: existingRows, error: fetchErr } = await db
         .from("birthdays")
         .select("first_name, last_name, birth_day, birth_month, birth_year");
@@ -1818,9 +1856,18 @@
       if (error) return alert(error.message);
 
       document.getElementById("sheetUrl").value = "";
-      alert(duplicatesSkipped > 0 ? t("alertImportedDupes", toInsert.length, duplicatesSkipped) : t("alertImported", toInsert.length));
       await loadBirthdays();
       switchTab("home");
+      if (typeof updateWidgetAndNotifications === "function") {
+        await updateWidgetAndNotifications();
+      }
+      alert(duplicatesSkipped > 0 ? t("alertImportedDupes", toInsert.length, duplicatesSkipped) : t("alertImported", toInsert.length));
+  // [PostImportWidgetSync]
+  setTimeout(() => {
+    if (typeof updateWidgetAndNotifications === "function") {
+      updateWidgetAndNotifications();
+    }
+  }, 600);
     }
 
     function parseSheetBuffer(buffer, isCsvText) {
@@ -1902,6 +1949,11 @@
       }, { passive: true });
     })();
 
+    document.addEventListener("visibilitychange", function() {
+      if (document.visibilityState === "hidden" && typeof updateWidgetAndNotifications === "function") {
+        updateWidgetAndNotifications();
+      }
+    });
     init();
   </script>
 
@@ -1922,7 +1974,7 @@
       <input type="checkbox" id="chkDontRemindApple" style="width:16px; height:16px;" />
       <span>Ne me le rappelle plus</span>
     </label>
-    <button onclick="dismissAppleLinkModal()" style="margin-top:12px; background:transparent; border:none; color:#8E8E93; font-size:14px; font-weight:500; padding:8px;">
+    <button onclick="dismissAppleLinkModal()" style="margin-top:12px; background:#f2f2f7; border:none; border-radius:10px; color:#007aff; font-size:15px; font-weight:600; padding:11px; width:100%; cursor:pointer;">
       Plus tard
     </button>
   </div>
@@ -1941,6 +1993,8 @@
 
     if (!firstLaunch) {
       localStorage.setItem("bday_first_launch_at", String(now));
+      if (typeof applyStaticTranslations === "function") applyStaticTranslations();
+      if (titleEl && typeof t === "function") titleEl.textContent = t("appleModalTitle");
       if (dontRemindRow) dontRemindRow.style.display = "none";
       modal.style.setProperty("display", "flex", "important");
       return;
@@ -1963,7 +2017,7 @@
       localStorage.setItem("bday_dont_remind_apple", "true");
     }
     var m = document.getElementById("appleLinkModal");
-    if (m) m.style.display = "none";
+    if (m) m.style.setProperty("display", "none", "important");
   };
 
   window.linkAccountWithApple = async function() {
@@ -2006,7 +2060,7 @@
       var appleUserId = authRes.data.user.id;
       localStorage.setItem("bday_apple_linked", "true");
       var m = document.getElementById("appleLinkModal");
-      if (m) m.style.display = "none";
+      if (m) m.style.setProperty("display", "none", "important");
 
       if (anonUserId && anonUserId !== appleUserId && localRows.length > 0) {
         var rowsToInsert = localRows.map(function(b) {
@@ -2065,19 +2119,32 @@
   };
 
   
+  
+  
+  
+  
   window.deleteAccountAndData = async function() {
-    if (!confirm(t("confirmDeleteAccount"))) return;
-    try {
-      var sessionRes = await db.auth.getSession();
-      var user = sessionRes.data && sessionRes.data.session && sessionRes.data.session.user;
+    var msg = (typeof t === "function" && t("confirmDeleteAccount")) || "Are you sure you want to permanently delete your account and all saved birthdays?";
+    if (!window.confirm(msg)) return;
 
-      if (user) {
-        await db.from("birthdays").delete().eq("user_id", user.id);
-        try { await db.rpc("delete_user"); } catch (e) {}
-        try { await db.auth.signOut(); } catch (e) {}
+    var btn = document.getElementById("btnDeleteAccount");
+    if (btn) {
+      btn.disabled = true;
+      btn.style.opacity = "0.5";
+    }
+
+    try {
+      if (typeof db !== "undefined" && db.auth) {
+        var sessionRes = await db.auth.getSession();
+        var user = sessionRes.data && sessionRes.data.session && sessionRes.data.session.user;
+
+        if (user) {
+          await db.from("birthdays").delete().eq("user_id", user.id);
+          try { await db.rpc("delete_user"); } catch (e) {}
+          try { await db.auth.signOut(); } catch (e) {}
+        }
       }
 
-      // Effacer toutes les données locales et vider le widget iOS
       localStorage.removeItem("bday_apple_linked");
       localStorage.removeItem("bday_dont_remind_apple");
       localStorage.removeItem("bday_reminded_7d");
@@ -2085,34 +2152,45 @@
       allBirthdays = [];
       selectedIds.clear();
 
-      if (window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.WidgetBridge) {
+      var rowCount = parseInt(document.getElementById("widgetRowCount")?.value || "3", 10);
+      var firstRowMode = document.getElementById("widgetFirstRow")?.value || "past";
+      var theme = document.getElementById("widgetTheme")?.value || "yellow";
+
+      if (getWidgetBridge()) {
         try {
-          var rowCount = parseInt(document.getElementById("widgetRowCount")?.value || "3", 10);
-          var firstRowMode = document.getElementById("widgetFirstRow")?.value || "past";
-          var theme = document.getElementById("widgetTheme")?.value || "yellow";
-          await window.Capacitor.Plugins.WidgetBridge.saveWidgetData({
-            json: JSON.stringify({
+          const emptyWidgetJson = JSON.stringify({
               rows: [],
               birthdays: [],
               rowCount: rowCount,
               firstRowMode: firstRowMode,
               theme: theme,
               updatedAt: new Date().toTimeString().slice(0, 8)
-            })
-          });
+            });
+        if (window.webkit?.messageHandlers?.widgetSync) {
+          window.webkit.messageHandlers.widgetSync.postMessage({ payload: emptyWidgetJson, allowEmpty: true });
+        }
+        try { await getWidgetBridge().saveWidgetData({ json: emptyWidgetJson }); } catch (e) {}
         } catch (e) {}
-      } catch (e) {}
       }
 
-      // Recréer une session anonyme vierge et rafraîchir l'interface
-      await db.auth.signInAnonymously();
+      if (typeof db !== "undefined" && db.auth) {
+        try { await db.auth.signInAnonymously(); } catch (e) {}
+      }
+
       if (window.refreshAppleLinkUI) await window.refreshAppleLinkUI();
-      renderUI();
-      updateWidgetAndNotifications();
-      alert(t("alertAccountDeleted"));
-      switchTab("home");
+      if (typeof renderUI === "function") renderUI();
+      if (typeof updateWidgetAndNotifications === "function") await updateWidgetAndNotifications();
+
+      var doneMsg = (typeof t === "function" && t("alertAccountDeleted")) || "Your account and all your data have been deleted.";
+      alert(doneMsg);
+      if (typeof switchTab === "function") switchTab("home");
     } catch (e) {
-      alert(e && e.message ? e.message : "Error");
+      alert(e && e.message ? e.message : "Error deleting account");
+    } finally {
+      if (btn) {
+        btn.disabled = false;
+        btn.style.opacity = "1";
+      }
     }
   };
 
@@ -2294,6 +2372,104 @@
       }
     })();
   })();
+</script>
+
+  <div id="deleteAccountModal" onclick="if(event.target===this) closeDeleteAccountModal()" style="display:none; position:fixed; inset:0; background:rgba(0,0,0,0.55); z-index:2147483647; align-items:center; justify-content:center; padding:20px;">
+    <div style="background:var(--card, #fff); border-radius:20px; width:100%; max-width:340px; padding:22px; text-align:center; box-shadow:0 16px 36px rgba(0,0,0,0.28);">
+      <h3 id="delModalTitle" style="margin:0 0 8px; font-size:18px; font-weight:700; color:#1c1c1e;">Delete account and data?</h3>
+      <p id="delModalDesc" style="margin:0 0 18px; font-size:14px; color:#6e6e73; line-height:1.45;">This will permanently delete your account and all saved birthdays. This action cannot be undone.</p>
+      <div style="display:flex; gap:10px;">
+        <button type="button" id="btnCancelDeleteAccount" onclick="closeDeleteAccountModal()" class="secondary" style="flex:1;">Cancel</button>
+        <button type="button" id="btnConfirmDeleteAccount" onclick="deleteAccountAndData()" style="flex:1; background:#ff3b30; color:#fff;">Delete</button>
+      </div>
+    </div>
+  </div>
+
+<script id="deleteAccountScript">
+  window.openDeleteAccountModal = function() {
+    var isFr = (typeof APP_LANG !== "undefined" ? APP_LANG : (navigator.language || "en")).toLowerCase().startsWith("fr");
+    var titleEl = document.getElementById("delModalTitle");
+    var descEl = document.getElementById("delModalDesc");
+    var cancelBtn = document.getElementById("btnCancelDeleteAccount");
+    var confirmBtn = document.getElementById("btnConfirmDeleteAccount");
+    if (titleEl) titleEl.textContent = isFr ? "Supprimer le compte et les données ?" : "Delete account and data?";
+    if (descEl) descEl.textContent = isFr ? "Cette action supprimera définitivement votre compte et tous vos anniversaires enregistrés." : "This will permanently delete your account and all saved birthdays. This action cannot be undone.";
+    if (cancelBtn) cancelBtn.textContent = isFr ? "Annuler" : "Cancel";
+    if (confirmBtn) confirmBtn.textContent = isFr ? "Supprimer" : "Delete";
+    var modal = document.getElementById("deleteAccountModal");
+    if (modal) modal.style.display = "flex";
+  };
+
+  window.closeDeleteAccountModal = function() {
+    var modal = document.getElementById("deleteAccountModal");
+    if (modal) modal.style.display = "none";
+  };
+
+  window.deleteAccountAndData = async function() {
+    var isFr = (typeof APP_LANG !== "undefined" ? APP_LANG : (navigator.language || "en")).toLowerCase().startsWith("fr");
+    var confirmBtn = document.getElementById("btnConfirmDeleteAccount");
+    if (confirmBtn) {
+      confirmBtn.disabled = true;
+      confirmBtn.textContent = isFr ? "Suppression..." : "Deleting...";
+    }
+
+    try {
+      if (typeof db !== "undefined" && db.auth) {
+        var sessionRes = await db.auth.getSession();
+        var user = sessionRes.data && sessionRes.data.session && sessionRes.data.session.user;
+        if (user) {
+          await db.from("birthdays").delete().eq("user_id", user.id);
+          try { await db.rpc("delete_user"); } catch (e) {}
+          try { await db.auth.signOut(); } catch (e) {}
+        }
+      }
+
+      localStorage.removeItem("bday_apple_linked");
+      localStorage.removeItem("bday_dont_remind_apple");
+      localStorage.removeItem("bday_reminded_7d");
+      localStorage.removeItem("bday_first_launch_at");
+      allBirthdays = [];
+      selectedIds.clear();
+
+      var rowCount = parseInt(document.getElementById("widgetRowCount")?.value || "3", 10);
+      var firstRowMode = document.getElementById("widgetFirstRow")?.value || "past";
+      var theme = document.getElementById("widgetTheme")?.value || "yellow";
+
+      if (getWidgetBridge()) {
+        const emptyWidgetJson = JSON.stringify({
+            rows: [],
+            birthdays: [],
+            rowCount: rowCount,
+            firstRowMode: firstRowMode,
+            theme: theme,
+            updatedAt: new Date().toTimeString().slice(0, 8)
+          });
+        if (window.webkit?.messageHandlers?.widgetSync) {
+          window.webkit.messageHandlers.widgetSync.postMessage({ payload: emptyWidgetJson, allowEmpty: true });
+        }
+        try { await getWidgetBridge().saveWidgetData({ json: emptyWidgetJson }); } catch (e) {}
+      }
+
+      if (typeof db !== "undefined" && db.auth) {
+        try { await db.auth.signInAnonymously(); } catch (e) {}
+      }
+
+      if (window.refreshAppleLinkUI) await window.refreshAppleLinkUI();
+      if (typeof renderUI === "function") renderUI();
+      if (typeof updateWidgetAndNotifications === "function") await updateWidgetAndNotifications();
+
+      window.closeDeleteAccountModal();
+      alert(isFr ? "Votre compte et toutes vos données ont été supprimés." : "Your account and all your data have been deleted.");
+      if (typeof switchTab === "function") switchTab("home");
+    } catch (err) {
+      alert(err && err.message ? err.message : "Error deleting account");
+    } finally {
+      if (confirmBtn) {
+        confirmBtn.disabled = false;
+        confirmBtn.textContent = isFr ? "Supprimer" : "Delete";
+      }
+    }
+  };
 </script>
 </body>
 </html>

@@ -20,6 +20,7 @@
   },
   "homepage": "https://github.com/sebnoel/Birthdays#readme",
   "dependencies": {
+    "@capacitor-community/apple-sign-in": "^7.1.0",
     "@capacitor/app": "^8.1.2",
     "@capacitor/cli": "^8.6.3",
     "@capacitor/core": "^8.6.3",

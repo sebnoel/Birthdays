@@ -1,3 +1,4 @@
+import UIKit
 import WidgetKit
 import SwiftUI
 
@@ -13,6 +14,7 @@ struct WidgetPayload: Codable {
     let rows: [WidgetRow]
     let updatedAt: String
     let theme: String?
+    var diag: String? = nil
 }
 
 struct WidgetPalette {
@@ -47,19 +49,60 @@ struct BirthdayEntry: TimelineEntry { let date: Date; let payload: WidgetPayload
 
 struct Provider: TimelineProvider {
     func placeholder(in context: Context) -> BirthdayEntry { BirthdayEntry(date: Date(), payload: samplePayload()) }
-    func getSnapshot(in context: Context, completion: @escaping (BirthdayEntry) -> ()) { completion(BirthdayEntry(date: Date(), payload: loadPayload())) }
+    func getSnapshot(in context: Context, completion: @escaping (BirthdayEntry) -> ()) { completion(BirthdayEntry(date: Date(), payload: context.isPreview ? samplePayload() : loadPayload())) }
     func getTimeline(in context: Context, completion: @escaping (Timeline<BirthdayEntry>) -> ()) {
-        let entry = BirthdayEntry(date: Date(), payload: loadPayload())
-        let nextMidnight = Calendar.current.startOfDay(for: Date().addingTimeInterval(86400))
-        completion(Timeline(entries: [entry], policy: .after(nextMidnight)))
+        let payload = loadPayload()
+        let now = Date()
+        if payload.rows.isEmpty {
+            // No data yet — show friendly message, retry soon
+            let entry = BirthdayEntry(date: now, payload: payload)
+            let retryDate = now.addingTimeInterval(60)
+            completion(Timeline(entries: [entry], policy: .after(retryDate)))
+        } else {
+            let entry = BirthdayEntry(date: now, payload: payload)
+            let nextMidnight = Calendar.current.startOfDay(for: now.addingTimeInterval(86400))
+            completion(Timeline(entries: [entry], policy: .after(nextMidnight)))
+        }
     }
-    private func loadPayload() -> WidgetPayload {
-        if let defaults = UserDefaults(suiteName: "group.com.sebnoel.birthdays"),
+    func loadPayload() -> WidgetPayload {
+        let suite = "group.com.sebnoel.birthdays"
+
+        // 1) UserDefaults — most reliable
+        if let defaults = UserDefaults(suiteName: suite),
            let jsonString = defaults.string(forKey: "widgetData"),
            let data = jsonString.data(using: .utf8),
            let decoded = try? JSONDecoder().decode(WidgetPayload.self, from: data),
-           !decoded.rows.isEmpty { return decoded }
-        return samplePayload()
+           !decoded.rows.isEmpty {
+            return decoded
+        }
+
+        // 2) File in shared container
+        if let containerURL = FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: suite) {
+            let candidates = [
+                containerURL.appendingPathComponent("widgetData.json"),
+                containerURL.appendingPathComponent("Library/Caches/widgetData.json")
+            ]
+            for fileURL in candidates {
+                if let data = try? Data(contentsOf: fileURL),
+                   let decoded = try? JSONDecoder().decode(WidgetPayload.self, from: data),
+                   !decoded.rows.isEmpty {
+                    return decoded
+                }
+            }
+        }
+
+        // Diagnostic
+        let ud = UserDefaults(suiteName: suite)
+        let udLen = ud?.string(forKey: "widgetData")?.count ?? -1
+        let appMarker = ud?.string(forKey: "appLaunchMarker") ?? "none"
+        let markerShort = String(appMarker.prefix(25))
+        var fileList = "noCont"
+        if let cu = FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: suite) {
+            let files = (try? FileManager.default.contentsOfDirectory(atPath: cu.path)) ?? []
+            fileList = files.isEmpty ? "empty" : files.prefix(4).joined(separator: ",")
+        }
+        return WidgetPayload(rows: [], updatedAt: "--:--:--", theme: "yellow",
+            diag: "ud:\(udLen) mk:\(markerShort) ls:\(fileList)")
     }
     private func samplePayload() -> WidgetPayload {
         isFrenchLocale
@@ -71,14 +114,22 @@ struct Provider: TimelineProvider {
 struct BirthdayWidgetEntryView: View {
     var entry: Provider.Entry
     @Environment(\.colorScheme) var colorScheme
+
     private var palette: WidgetPalette { WidgetPalette.forTheme(entry.payload.theme, colorScheme: colorScheme) }
     private var nameColumnWidth: CGFloat { CGFloat(min(max(entry.payload.rows.map { $0.name.count }.max() ?? 6, 5), 14)) * 8.6 + 8 }
     private var rowFontSize: CGFloat { entry.payload.rows.count >= 5 ? 14.0 : (entry.payload.rows.count == 4 ? 14.8 : 15.5) }
 
     var body: some View {
-        let rows = entry.payload.rows
+        let payload = entry.payload
+        let rows = payload.rows
         let colors = palette
         VStack(spacing: 0) {
+            if rows.isEmpty {
+                Text(payload.diag ?? (isFrenchLocale ? "Appuyez pour ajouter un anniversaire" : "Tap to add a birthday"))
+                    .font(.system(size: 14, weight: .medium))
+                    .foregroundColor(colors.past)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+            }
             ForEach(Array(rows.enumerated()), id: \.element.id) { index, row in
                 let isToday = row.type == "today", isNext = row.type == "next", isPast = row.type == "past"
                 HStack(spacing: 6) {
