@@ -510,8 +510,8 @@
       <div class="setting-row" style="margin-bottom:10px;">
         <span style="font-size:15px; font-weight:500;">Nombre de lignes</span>
         <select id="widgetRowCount" onchange="saveWidgetSettings()" style="max-width:120px;">
-          <option value="3" selected>3 lignes</option>
-          <option value="4">4 lignes</option>
+          <option value="3">3 lignes</option>
+          <option value="4" selected>4 lignes</option>
           <option value="5">5 lignes</option>
         </select>
       </div>
@@ -1175,7 +1175,7 @@
           localStorage.setItem("notifTime", s.notifTime);
           document.getElementById("notifTime").value = s.notifTime;
         }
-        if (s.widgetRowCount) {
+        if (s.widgetRowCount && String(s.widgetRowCount) !== "3") {
           localStorage.setItem("widgetRowCount", String(s.widgetRowCount));
           document.getElementById("widgetRowCount").value = String(s.widgetRowCount);
         }
@@ -1211,6 +1211,7 @@
 
       await pullSettingsFromCloud();
       await loadBirthdays();
+      await deduplicateBirthdays();
     }
 
     async function ensureUser() {
@@ -1234,6 +1235,35 @@
       }
       renderUI();
       await updateWidgetAndNotifications();
+    }
+
+    async function deduplicateBirthdays() {
+      if (!allBirthdays || allBirthdays.length < 2) return;
+      const seen = {};
+      const idsToDelete = [];
+      // Sort so we keep the oldest entry (lowest id) for each duplicate
+      const sorted = [...allBirthdays].sort((a, b) => {
+        if (a.id < b.id) return -1;
+        if (a.id > b.id) return 1;
+        return 0;
+      });
+      for (const b of sorted) {
+        const key = [
+          (b.first_name || "").trim().toLowerCase(),
+          (b.last_name || "").trim().toLowerCase(),
+          b.birth_day,
+          b.birth_month
+        ].join("|");
+        if (seen[key]) {
+          idsToDelete.push(b.id);
+        } else {
+          seen[key] = true;
+        }
+      }
+      if (idsToDelete.length > 0) {
+        await db.from("birthdays").delete().in("id", idsToDelete);
+        await loadBirthdays();
+      }
     }
 
     async function saveBirthday() {
@@ -1449,7 +1479,7 @@
 
     function buildWidgetRows() {
       if (!allBirthdays.length) return [];
-      const rowCount = parseInt(document.getElementById("widgetRowCount")?.value || "3", 10);
+      const rowCount = parseInt(document.getElementById("widgetRowCount")?.value || "4", 10);
       const firstRowMode = document.getElementById("widgetFirstRow")?.value || "past";
 
       const now = new Date();
@@ -1498,7 +1528,7 @@
         upcomingLimit = rowCount - 1;
       }
 
-      upcoming.slice(0, upcomingLimit).forEach((item, idx) => {
+      upcoming.filter(item => !mostRecentPast || item !== mostRecentPast || firstRowMode !== "past").slice(0, upcomingLimit).forEach((item, idx) => {
         const isToday = item.diffDays === 0;
         const rowType = isToday ? "today" : (idx === 0 ? "next" : "future");
         rows.push({
@@ -1552,7 +1582,7 @@
       const rows = buildWidgetRows();
       renderWidgetPreview(rows);
 
-      const rowCount = parseInt(document.getElementById("widgetRowCount")?.value || "3", 10);
+      const rowCount = parseInt(document.getElementById("widgetRowCount")?.value || "4", 10);
       const firstRowMode = document.getElementById("widgetFirstRow")?.value || "past";
       const theme = document.getElementById("widgetTheme")?.value || "yellow";
       const rawBirthdays = (typeof allBirthdays !== "undefined" ? allBirthdays : []).map(b => ({
@@ -2084,6 +2114,7 @@
         await pushSettingsToCloud();
       }
       await loadBirthdays();
+      await deduplicateBirthdays();
       if (window.refreshAppleLinkUI) await window.refreshAppleLinkUI();
       alert(t("alertAppleLinked"));
     } catch (e) {
@@ -2152,7 +2183,7 @@
       allBirthdays = [];
       selectedIds.clear();
 
-      var rowCount = parseInt(document.getElementById("widgetRowCount")?.value || "3", 10);
+      var rowCount = parseInt(document.getElementById("widgetRowCount")?.value || "4", 10);
       var firstRowMode = document.getElementById("widgetFirstRow")?.value || "past";
       var theme = document.getElementById("widgetTheme")?.value || "yellow";
 
@@ -2260,27 +2291,27 @@
 
       var fr = isFrench();
 
-      // Phase 1 (0.0s -> 2.0s) : Appui long sur l'icône Birthdays
-      if (t >= 0.0 && t < 2.0) {
+      // Phase 1 (1.5s -> 3.5s) : Appui long sur l'icône Birthdays
+      if (t >= 1.5 && t < 3.5) {
         overlay.style.top = "39%";
         overlay.style.left = "16.5%";
         overlay.style.opacity = "1";
         overlay.classList.add("pressing");
         label.textContent = fr ? "Maintenir appuyé" : "Touch and hold";
       }
-      // Phase 2 (2.0s -> 3.45s) : Déplacement vers le widget du milieu (+2mm droite/haut)
-      else if (t >= 2.0 && t < 3.45) {
+      // Phase 2 (4.0s -> 5.5s) : Tap sur le widget du milieu
+      else if (t >= 4.0 && t < 5.5) {
         overlay.style.top = "54.5%";
         overlay.style.left = "35.6%";
         overlay.style.opacity = "1";
         label.textContent = fr ? "Sélectionner ce widget" : "Select this widget";
-        if (t >= 2.3 && t <= 3.35) {
+        if (t >= 4.3 && t <= 5.3) {
           overlay.classList.add("pressing");
         } else {
           overlay.classList.remove("pressing");
         }
       }
-      // Phase 3 (3.45s -> fin) : Widget affiché, on masque le disque
+      // Phase 3 (5.5s -> fin) : Widget affiché, on masque le disque
       else {
         hideOverlay();
       }
@@ -2308,13 +2339,13 @@
         }).catch(function() {});
       }
 
-      // Après 2.0s statiques, démarre la vidéo et affiche le disque + instructions
+      // Après 0.5s statiques, démarre la vidéo et affiche le disque + instructions
       holdTimer = setTimeout(function() {
         isHolding = false;
         try { video.currentTime = 0.05; } catch (e) {}
         renderOverlayForTime(0.05);
         video.play().catch(function() {});
-      }, 2000);
+      }, 500);
     }
 
     function startTickWatcher() {
@@ -2431,7 +2462,7 @@
       allBirthdays = [];
       selectedIds.clear();
 
-      var rowCount = parseInt(document.getElementById("widgetRowCount")?.value || "3", 10);
+      var rowCount = parseInt(document.getElementById("widgetRowCount")?.value || "4", 10);
       var firstRowMode = document.getElementById("widgetFirstRow")?.value || "past";
       var theme = document.getElementById("widgetTheme")?.value || "yellow";
 
