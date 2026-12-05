@@ -1771,6 +1771,7 @@
         const rows = data.payload.map(item => ({ ...item, user_id: user.id }));
         await db.from("birthdays").insert(rows);
         await loadBirthdays();
+        await deduplicateBirthdays();
       }
     });
 

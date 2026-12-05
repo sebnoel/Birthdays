@@ -62,7 +62,15 @@
     var deepLink = "birthdaysapp://import?import=" + encodeURIComponent(batchId);
     document.getElementById("import-btn").href = deepLink;
 
-    // On click, show fallback after a delay
+    // Try to open the app automatically
+    window.location.href = deepLink;
+
+    // If still here after 1.5s, the app didn't open — show fallback message
+    setTimeout(function() {
+      document.getElementById("import-fallback").style.display = "block";
+    }, 1500);
+
+    // On manual click, also show fallback after a delay
     document.getElementById("import-btn").addEventListener("click", function() {
       setTimeout(function() {
         document.getElementById("import-fallback").style.display = "block";
