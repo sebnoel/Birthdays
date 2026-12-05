@@ -14,8 +14,62 @@
     a:hover { text-decoration: underline; }
     hr { border: none; border-top: 1px solid #eee; margin: 28px 0; }
   </style>
+  <style>
+    #import-card { text-align: center; }
+    #import-card .emoji { font-size: 3rem; margin-bottom: 8px; }
+    #import-card h1 { font-size: 1.5rem; }
+    #import-card .open-btn {
+      display: inline-block; margin-top: 16px; padding: 14px 32px;
+      background: #ffd60a; color: #1d1d1f; font-weight: 700; font-size: 1.1rem;
+      border-radius: 14px; text-decoration: none; border: none; cursor: pointer;
+    }
+    #import-card .open-btn:hover { background: #f5c800; }
+    #import-card .fallback { margin-top: 14px; font-size: 0.9rem; color: #666; }
+  </style>
 </head>
 <body>
+  <div id="import-card" class="card" style="display:none;">
+    <div class="emoji">🎂</div>
+    <h1 id="import-title">Birthdays to import</h1>
+    <p id="import-desc">Tap the button below to open the app and import them.</p>
+    <a id="import-btn" class="open-btn" href="#">Open in Bon Anniv'</a>
+    <p class="fallback" id="import-fallback" style="display:none;">
+      If the app didn't open, make sure <strong>Bon Anniv'</strong> is installed on your iPhone.
+    </p>
+  </div>
+  <script>
+  (function() {
+    var params = new URLSearchParams(window.location.search);
+    var batchId = params.get("import");
+    if (!batchId) return;
+
+    // Hide support content, show import card
+    var cards = document.querySelectorAll(".card:not(#import-card)");
+    for (var i = 0; i < cards.length; i++) cards[i].style.display = "none";
+    var importCard = document.getElementById("import-card");
+    importCard.style.display = "block";
+
+    // Detect language
+    var fr = (navigator.language || "").toLowerCase().startsWith("fr");
+    if (fr) {
+      document.getElementById("import-title").textContent = "Anniversaires à importer";
+      document.getElementById("import-desc").textContent = "Appuyez sur le bouton ci-dessous pour ouvrir l'app et les importer.";
+      document.getElementById("import-btn").textContent = "Ouvrir Bon Anniv'";
+      document.getElementById("import-fallback").innerHTML = "Si l'app ne s'est pas ouverte, vérifiez que <strong>Bon Anniv'</strong> est installée sur votre iPhone.";
+    }
+
+    // Set deep link
+    var deepLink = "birthdaysapp://import?import=" + encodeURIComponent(batchId);
+    document.getElementById("import-btn").href = deepLink;
+
+    // On click, show fallback after a delay
+    document.getElementById("import-btn").addEventListener("click", function() {
+      setTimeout(function() {
+        document.getElementById("import-fallback").style.display = "block";
+      }, 2000);
+    });
+  })();
+  </script>
   <div class="card">
     <span class="badge">🎂 my birthday widget</span>
     <h1>Support &amp; Help</h1>

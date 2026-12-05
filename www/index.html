@@ -1757,7 +1757,7 @@
 
     window.Capacitor?.Plugins?.App?.addListener("appUrlOpen", async ({ url }) => {
       const parsed = new URL(url);
-      const batchId = parsed.searchParams.get("id");
+      const batchId = parsed.searchParams.get("import") || parsed.searchParams.get("id");
       if (!batchId) return;
 
       const { data, error } = await db.from("shared_batches").select("payload").eq("id", batchId).single();
