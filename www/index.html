@@ -1528,9 +1528,12 @@
         upcomingLimit = rowCount - 1;
       }
 
-      upcoming.filter(item => !mostRecentPast || item !== mostRecentPast || firstRowMode !== "past").slice(0, upcomingLimit).forEach((item, idx) => {
+      const filteredUpcoming = upcoming.filter(item => !mostRecentPast || item !== mostRecentPast || firstRowMode !== "past");
+      const nextDiffDays = filteredUpcoming.length > 0 ? filteredUpcoming[0].diffDays : null;
+      filteredUpcoming.slice(0, upcomingLimit).forEach((item, idx) => {
         const isToday = item.diffDays === 0;
-        const rowType = isToday ? "today" : (idx === 0 ? "next" : "future");
+        const isNext = !isToday && item.diffDays === nextDiffDays;
+        const rowType = isToday ? "today" : (isNext ? "next" : "future");
         rows.push({
           type: rowType,
           name: item.name,
@@ -1887,6 +1890,7 @@
 
       document.getElementById("sheetUrl").value = "";
       await loadBirthdays();
+      await deduplicateBirthdays();
       switchTab("home");
       if (typeof updateWidgetAndNotifications === "function") {
         await updateWidgetAndNotifications();
@@ -1982,6 +1986,9 @@
     document.addEventListener("visibilitychange", function() {
       if (document.visibilityState === "hidden" && typeof updateWidgetAndNotifications === "function") {
         updateWidgetAndNotifications();
+      }
+      if (document.visibilityState === "visible" && typeof loadBirthdays === "function") {
+        loadBirthdays();
       }
     });
     init();
@@ -2317,6 +2324,36 @@
       }
     }
 
+    function schedulePlayback(video) {
+      holdTimer = setTimeout(function() {
+        isHolding = false;
+        try { video.currentTime = 0.05; } catch (e) {}
+        renderOverlayForTime(0.05);
+        video.play().catch(function() {});
+      }, 500);
+    }
+
+    function showPlayOverlay(video) {
+      // Remove existing play overlay if any
+      var existing = document.getElementById("tutPlayOverlay");
+      if (existing) existing.remove();
+
+      var overlay = document.createElement("div");
+      overlay.id = "tutPlayOverlay";
+      overlay.style.cssText = "position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,0.25);z-index:10;cursor:pointer;border-radius:16px;";
+      overlay.innerHTML = '<div style="width:60px;height:60px;background:rgba(255,255,255,0.9);border-radius:50%;display:flex;align-items:center;justify-content:center;"><div style="width:0;height:0;border-style:solid;border-width:12px 0 12px 22px;border-color:transparent transparent transparent #1c1c1e;margin-left:4px;"></div></div>';
+      video.parentElement.appendChild(overlay);
+
+      overlay.addEventListener("click", function() {
+        overlay.remove();
+        isHolding = false;
+        try { video.currentTime = 0.05; } catch (e) {}
+        renderOverlayForTime(0.05);
+        video.play().catch(function() {});
+        startTickWatcher();
+      }, { once: true });
+    }
+
     function startStaticHoldCycle() {
       var video = document.getElementById("widgetTutorialVideo");
       if (!video || video.style.display === "none") return;
@@ -2336,16 +2373,17 @@
             video.pause();
             try { video.currentTime = 0.05; } catch (e) {}
           }
-        }).catch(function() {});
+          // Autoplay worked — schedule the real playback
+          schedulePlayback(video);
+        }).catch(function() {
+          // Autoplay blocked (iPad) — show a tap-to-play overlay
+          video.pause();
+          try { video.currentTime = 0.05; } catch (e) {}
+          showPlayOverlay(video);
+        });
+      } else {
+        schedulePlayback(video);
       }
-
-      // Après 0.5s statiques, démarre la vidéo et affiche le disque + instructions
-      holdTimer = setTimeout(function() {
-        isHolding = false;
-        try { video.currentTime = 0.05; } catch (e) {}
-        renderOverlayForTime(0.05);
-        video.play().catch(function() {});
-      }, 500);
     }
 
     function startTickWatcher() {
