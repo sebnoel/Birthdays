@@ -70,10 +70,14 @@
     .widget-preview {
       background: var(--widget-bg);
       color: var(--widget-text, #1c1c1e);
-      border-radius: 16px;
-      padding: 6px 12px;
+      height: 152px;
+      border-radius: 22px;
+      padding: 10px 14px;
       margin-bottom: 12px;
-      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.05);
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.08);
       --name-col: 90px;
       --widget-sep: rgba(0, 122, 255, 0.35);
       --widget-past: #6b7280;
@@ -81,31 +85,6 @@
       --widget-today-text: #713f12;
       --widget-today-border: #eab308;
       transition: background 0.2s ease, color 0.2s ease;
-    }
-    #settingsWidgetPreview {
-      height: 152px;
-      border-radius: 22px;
-      padding: 10px 14px;
-      display: flex;
-      flex-direction: column;
-      justify-content: space-between;
-      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.08);
-    }
-    #settingsWidgetPreview .w-row {
-      flex: 1;
-      padding: 0 4px;
-      font-size: 14.5px;
-    }
-    #settingsWidgetPreview .w-past {
-      font-size: 13.5px;
-    }
-    #settingsWidgetPreview .w-today {
-      margin: 1px 0;
-      padding: 0 6px;
-    }
-    #settingsWidgetPreview .w-sep {
-      flex-shrink: 0;
-      margin: 0 4px;
     }
     .widget-preview[data-theme="yellow"] {
       --widget-bg: #fef9c3;
@@ -172,17 +151,19 @@
       grid-template-columns: var(--name-col) 1fr auto;
       align-items: center;
       column-gap: 8px;
-      padding: 4px 6px;
-      font-size: 14px;
+      flex: 1;
+      padding: 0 4px;
+      font-size: 14.5px;
       line-height: 1.2;
       border-radius: 7px;
     }
     .w-sep {
       height: 1px;
+      flex-shrink: 0;
       background: var(--widget-sep);
-      margin: 0 6px;
+      margin: 0 4px;
     }
-    .w-past { color: var(--widget-past); font-style: italic; font-size: 13px; }
+    .w-past { color: var(--widget-past); font-style: italic; font-size: 13.5px; }
     .w-next { font-weight: 700; }
     .w-today {
       font-weight: 800;
@@ -190,8 +171,8 @@
       color: var(--widget-today-text);
       border: 1.5px solid var(--widget-today-border);
       border-radius: 8px;
-      margin: 2px 0;
-      padding: 4px 6px;
+      margin: 1px 0;
+      padding: 0 6px;
     }
 
     input, select, button {
