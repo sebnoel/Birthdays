@@ -1207,9 +1207,9 @@
         const ba = cards[2].querySelector("div span:first-child");
         if (ba) ba.textContent = t("lblAppleAccount");
       }
-      sT("#appleLinkStatusBadge", t("statusNotLinked"));
-      sT("#appleLinkStatusDesc", t("descNotLinked"));
-      sT("#btnSettingsAppleLabel", t("btnLinkApple"));
+      if (typeof window.refreshAppleLinkUI === "function") {
+        window.refreshAppleLinkUI();
+      }
 
       // Card 3: Export & Share
       if (cards[3]) {
@@ -1296,6 +1296,9 @@
       document.getElementById("nav-home").classList.toggle("active", tab === "home");
       document.getElementById("nav-settings").classList.toggle("active", tab === "settings");
       document.getElementById("activeGroupLabel").textContent = currentGroup === "__ALL__" ? t("allGroup") : currentGroup;
+      if (tab === "settings" && typeof window.refreshAppleLinkUI === "function") {
+        window.refreshAppleLinkUI();
+      }
       updateSelectionBar();
     }
 
@@ -1729,6 +1732,9 @@
         await pullSettingsFromCloud();
         await loadBirthdays();
         await deduplicateBirthdays();
+        if (typeof window.refreshAppleLinkUI === "function") {
+          await window.refreshAppleLinkUI();
+        }
       } catch (e) {
         console.error("Init sync error:", e);
       }
