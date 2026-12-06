@@ -1,10 +1,5 @@
 {
   "appId": "com.sebnoel.birthdays",
   "appName": "Birthdays",
-  "webDir": "www",
-  "plugins": {
-    "CapacitorHttp": {
-      "enabled": true
-    }
-  }
+  "webDir": "www"
 }

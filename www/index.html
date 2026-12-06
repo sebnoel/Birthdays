@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="fr">
 <head>
-  <meta charset="UTF-8" />
+<meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <title>Birthdays</title>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
@@ -538,6 +538,113 @@
       width: 130px;
       outline: none;
     }
+  
+    .theme-swatches {
+      display: flex;
+      gap: 10px;
+      align-items: center;
+    }
+    .theme-swatch {
+      width: 28px;
+      height: 28px;
+      min-width: 28px;
+      border-radius: 50%;
+      padding: 0;
+      border: 2px solid rgba(0,0,0,0.12);
+      cursor: pointer;
+      position: relative;
+      transition: transform 0.15s ease, box-shadow 0.15s ease;
+    }
+    .theme-swatch.active {
+      transform: scale(1.12);
+      border-color: var(--primary);
+      box-shadow: 0 0 0 2px #fff, 0 0 0 4px var(--primary);
+    }
+    .segmented-ctrl {
+      display: inline-flex;
+      background: #e5e5ea;
+      border-radius: 9px;
+      padding: 2px;
+      gap: 2px;
+    }
+    .seg-btn {
+      background: transparent;
+      color: var(--text);
+      border: none;
+      border-radius: 7px;
+      padding: 5px 11px;
+      font-size: 13px;
+      font-weight: 600;
+      width: auto;
+      cursor: pointer;
+      transition: background 0.15s ease, box-shadow 0.15s ease;
+    }
+    .seg-btn.active {
+      background: #ffffff;
+      color: var(--text);
+      box-shadow: 0 1px 3px rgba(0,0,0,0.14);
+    }
+    .settings-divider {
+      height: 1px;
+      background: var(--border);
+      margin: 12px 0;
+    }
+    .onboarding-inline-card {
+      text-align: center;
+      padding: 18px 12px;
+    }
+  
+    .ios-switch {
+      position: relative;
+      display: inline-block;
+      width: 50px;
+      height: 30px;
+      flex-shrink: 0;
+    }
+    .ios-switch input {
+      opacity: 0;
+      width: 0;
+      height: 0;
+    }
+    .ios-slider {
+      position: absolute;
+      cursor: pointer;
+      inset: 0;
+      background-color: #e5e5ea;
+      border-radius: 30px;
+      transition: background-color 0.2s ease;
+    }
+    .ios-slider::before {
+      content: "";
+      position: absolute;
+      height: 26px;
+      width: 26px;
+      left: 2px;
+      bottom: 2px;
+      background-color: #ffffff;
+      border-radius: 50%;
+      box-shadow: 0 2px 5px rgba(0,0,0,0.2);
+      transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .ios-switch input:checked + .ios-slider {
+      background-color: #34c759;
+    }
+    .ios-switch input:checked + .ios-slider::before {
+      transform: translateX(20px);
+    }
+    .settings-link-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      width: 100%;
+      background: transparent;
+      color: var(--primary);
+      border: none;
+      padding: 4px 0 0;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+    }
   </style>
 
   <style>
@@ -639,58 +746,71 @@
 
     <div class="section-title">Widget</div>
     <div class="card">
-      <div class="setting-row" style="margin-bottom:10px;">
-        <span style="font-size:15px; font-weight:500;">Thème</span>
-        <select id="widgetTheme" onchange="saveWidgetSettings()" style="width:auto; max-width:65%; flex:none;">
-          <option value="system">Thème iOS (Clair / Sombre)</option>
-          <option value="yellow" selected>Jaune Notes</option>
-          <option value="blue">Bleu Apple</option>
-          <option value="mint">Vert Menthe</option>
-          <option value="lavender">Lavande</option>
-          <option value="dark">Graphite Sombre</option>
-        </select>
-      </div>
-      <div class="setting-row" style="margin-bottom:10px;">
-        <span style="font-size:15px; font-weight:500;">Nombre de lignes</span>
-        <select id="widgetRowCount" onchange="saveWidgetSettings()" style="max-width:120px;">
-          <option value="3">3 lignes</option>
-          <option value="4" selected>4 lignes</option>
-          <option value="5">5 lignes</option>
-        </select>
-      </div>
+      <div class="widget-preview" id="settingsWidgetPreview" data-theme="yellow" style="margin-bottom:14px;"></div>
+
+      <input type="hidden" id="widgetTheme" value="yellow" />
+      <input type="hidden" id="widgetRowCount" value="4" />
+      <input type="hidden" id="widgetFirstRow" value="past" />
+
       <div class="setting-row">
-        <span style="font-size:15px; font-weight:500;">Première ligne</span>
-        <select id="widgetFirstRow" onchange="saveWidgetSettings()" style="width:auto; max-width:65%; flex:none;">
-          <option value="past">Dernier anniversaire passé</option>
-          <option value="next">Prochain anniversaire</option>
-        </select>
-      </div>
-      <details style="margin-top:12px; padding-top:10px; border-top:1px solid var(--border);">
-        <summary style="font-size:13px; font-weight:600; color:var(--primary); cursor:pointer; list-style:none;">
-          ℹ️ Comment installer le widget sur l’écran d’accueil ?
-        </summary>
-        <div style="font-size:13px; color:var(--muted); margin-top:8px; line-height:1.45;">
-          <p style="margin:0 0 6px;"><strong>Option rapide (iOS 18+) :</strong> maintenez le doigt appuyé sur l’icône de l’app <strong>Birthdays</strong> sur votre écran d’accueil, puis touchez l’icône de widget dans le menu.</p>
-          <p style="margin:0;"><strong>Méthode classique :</strong></p>
-          <ol style="margin:4px 0 0; padding-left:18px;">
-            <li>Maintenez le doigt appuyé sur une zone vide de l’écran d’accueil.</li>
-            <li>Touchez <strong>Modifier</strong> (en haut à gauche), puis <strong>Ajouter un widget</strong>.</li>
-            <li>Recherchez <strong>Birthdays</strong>, choisissez la taille souhaitée et touchez <strong>Ajouter</strong>.</li>
-          </ol>
+        <span id="lblSettingTheme" style="font-size:15px; font-weight:500;">Thème</span>
+        <div class="theme-swatches" id="themeSwatches">
+          <button type="button" class="theme-swatch" data-val="system" onclick="selectWidgetTheme('system')" title="iOS" style="background:linear-gradient(135deg, #ffffff 50%, #1c1c1e 50%);"></button>
+          <button type="button" class="theme-swatch active" data-val="yellow" onclick="selectWidgetTheme('yellow')" title="Jaune" style="background:#fef08a;"></button>
+          <button type="button" class="theme-swatch" data-val="blue" onclick="selectWidgetTheme('blue')" title="Bleu" style="background:#bae6fd;"></button>
+          <button type="button" class="theme-swatch" data-val="mint" onclick="selectWidgetTheme('mint')" title="Menthe" style="background:#bbf7d0;"></button>
+          <button type="button" class="theme-swatch" data-val="lavender" onclick="selectWidgetTheme('lavender')" title="Lavande" style="background:#e9d5ff;"></button>
+          <button type="button" class="theme-swatch" data-val="dark" onclick="selectWidgetTheme('dark')" title="Sombre" style="background:#1c1c1e;"></button>
         </div>
-      </details>
-      <button type="button" id="btnOpenWidgetTutorial" onclick="openWidgetTutorial(true)" style="margin-top: 12px; width: 100%; background: #f2f2f7; color: #007aff; border: none; padding: 11px; border-radius: 10px; font-weight: 600; font-size: 14px; cursor: pointer;">🎬 Voir le tutoriel vidéo</button>
+      </div>
+
+      <div class="settings-divider"></div>
+
+      <div class="setting-row">
+        <span id="lblSettingRows" style="font-size:15px; font-weight:500;">Nombre de lignes</span>
+        <div class="segmented-ctrl" id="rowCountSegments">
+          <button type="button" class="seg-btn" data-val="3" onclick="selectWidgetRowCount('3')">3</button>
+          <button type="button" class="seg-btn active" data-val="4" onclick="selectWidgetRowCount('4')">4</button>
+          <button type="button" class="seg-btn" data-val="5" onclick="selectWidgetRowCount('5')">5</button>
+        </div>
+      </div>
+
+      <div class="settings-divider"></div>
+
+      <div class="setting-row">
+        <span id="lblSettingFirstRow" style="font-size:15px; font-weight:500;">Première ligne</span>
+        <div class="segmented-ctrl" id="firstRowSegments">
+          <button type="button" id="segFirstPast" class="seg-btn active" data-val="past" onclick="selectWidgetFirstRow('past')">Passé</button>
+          <button type="button" id="segFirstNext" class="seg-btn" data-val="next" onclick="selectWidgetFirstRow('next')">Prochain</button>
+        </div>
+      </div>
+
+      <div class="settings-divider"></div>
+      <button type="button" id="btnOpenWidgetTutorial" class="settings-link-row" onclick="openWidgetTutorial(true)">
+        <span id="lblWidgetTutorialLink">🎬 Comment installer le widget ?</span>
+        <span style="font-size:18px; color:var(--muted); font-weight:400;">›</span>
+      </button>
     </div>
 
     <div class="section-title">Notifications</div>
     <div class="card">
       <div class="setting-row">
-        <span style="font-size:15px; font-weight:500;">Rappel</span>
-        <select id="notifDay" onchange="saveNotifSettings()">
-          <option value="1">La veille</option>
-          <option value="0">Le jour même</option>
-        </select>
-        <input type="time" id="notifTime" value="09:00" onchange="saveNotifSettings()" />
+        <span id="lblNotifToggle" style="font-size:15px; font-weight:500;">Activer les rappels</span>
+        <label class="ios-switch">
+          <input type="checkbox" id="notifEnabled" checked onchange="toggleNotifEnabled()" />
+          <span class="ios-slider"></span>
+        </label>
+      </div>
+      <div id="notifScheduleWrap">
+        <div class="settings-divider"></div>
+        <div class="setting-row">
+          <span id="lblNotifWhen" style="font-size:15px; font-weight:500;">Rappel</span>
+          <select id="notifDay" onchange="saveNotifSettings()">
+            <option value="1">La veille</option>
+            <option value="0">Le jour même</option>
+          </select>
+          <input type="time" id="notifTime" value="09:00" onchange="saveNotifSettings()" />
+        </div>
       </div>
     </div>
 
@@ -871,11 +991,11 @@
         rowsCount: n => `${n} lignes`, lblFirstRow: "Première ligne",
         firstRowPast: "Dernier anniversaire passé", firstRowNext: "Prochain anniversaire",
         widgetGuideSummary: "ℹ️ Comment installer le widget sur l’écran d’accueil ?",
-        widgetGuideFast: "<strong>Option rapide (iOS 18+) :</strong> maintenez le doigt appuyé sur l’icône de l’app <strong>Birthdays</strong> sur votre écran d’accueil, puis touchez l’icône de widget dans le menu.",
+        widgetGuideFast: "<strong>Option rapide (iOS 18+) :</strong> maintenez le doigt appuyé sur l’icône de l’app <strong>Bon anniv'</strong> sur votre écran d’accueil, puis touchez l’icône de widget dans le menu.",
         widgetGuideClassic: "<strong>Méthode classique :</strong>",
         widgetGuideStep1: "Maintenez le doigt appuyé sur une zone vide de l’écran d’accueil.",
         widgetGuideStep2: "Touchez <strong>Modifier</strong> (en haut à gauche), puis <strong>Ajouter un widget</strong>.",
-        widgetGuideStep3: "Recherchez <strong>Birthdays</strong>, choisissez la taille souhaitée et touchez <strong>Ajouter</strong>.",
+        widgetGuideStep3: "Recherchez <strong>Bon anniv'</strong>, choisissez la taille souhaitée et touchez <strong>Ajouter</strong>.",
         secNotifications: "Notifications", lblReminder: "Rappel", optDayBefore: "La veille", optSameDay: "Le jour même",
         secBackup: "Sauvegarde & Synchronisation", lblAppleAccount: "Compte Apple", statusNotLinked: "Non lié",
         statusActive: "Actif ✓", descNotLinked: "Liez votre identifiant Apple pour sauvegarder vos anniversaires dans le cloud et les restaurer sur un nouvel iPhone.",
@@ -919,7 +1039,7 @@
         alertAppleError: m => `Erreur Apple : ${m}`,
         btnWatchTutorial: "🎬 Voir le tutoriel vidéo",
         tutTitle: "Ajoutez le widget en 5 secondes",
-        tutDesc: "Maintenez le doigt sur l’icône Birthdays de votre écran d’accueil, puis touchez le widget du milieu pour le transformer instantanément.",
+        tutDesc: "Maintenez le doigt sur l’icône Bon anniv' de votre écran d’accueil, puis touchez le widget du milieu pour le transformer instantanément.",
         tutVideoMissing: "Enregistrement vidéo (www/widget-tutorial.mp4) prêt à être ajouté.",
         tutSkip: "Passer",
         tutDone: "Compris !",
@@ -955,7 +1075,7 @@
         widgetGuideSummary: "ℹ️ How to add the widget to your Home Screen?",
         btnWatchTutorial: "🎬 Watch video tutorial",
         tutTitle: "Add the widget in 5 seconds",
-        tutDesc: "Touch and hold the Birthdays app icon on your Home Screen, then tap the middle widget to transform it instantly.",
+        tutDesc: "Touch and hold the Bon anniv' app icon on your Home Screen, then tap the middle widget to transform it instantly.",
         tutVideoMissing: "Video file (www/widget-tutorial.mp4) ready to be placed.",
         tutSkip: "Skip",
         tutDone: "Got it!",
@@ -975,11 +1095,11 @@
         btnDeleteAccount: "Delete my account and data",
         confirmDeleteAccount: "Are you sure you want to permanently delete your account and all saved birthdays? This action cannot be undone.",
         alertAccountDeleted: "Your account and all your data have been deleted.",
-        widgetGuideFast: "<strong>Quick option (iOS 18+):</strong> Touch and hold the <strong>Birthdays</strong> app icon on your Home Screen, then tap the widget icon in the menu.",
+        widgetGuideFast: "<strong>Quick option (iOS 18+):</strong> Touch and hold the <strong>Bon anniv'</strong> app icon on your Home Screen, then tap the widget icon in the menu.",
         widgetGuideClassic: "<strong>Classic method:</strong>",
         widgetGuideStep1: "Touch and hold an empty area on your Home Screen.",
         widgetGuideStep2: "Tap <strong>Edit</strong> (top left), then tap <strong>Add Widget</strong>.",
-        widgetGuideStep3: "Search for <strong>Birthdays</strong>, choose your preferred size, and tap <strong>Add Widget</strong>.",
+        widgetGuideStep3: "Search for <strong>Bon anniv'</strong>, choose your preferred size, and tap <strong>Add Widget</strong>.",
         secNotifications: "Notifications", lblReminder: "Reminder", optDayBefore: "Day before", optSameDay: "On the day",
         secBackup: "Backup & Sync", lblAppleAccount: "Apple Account", statusNotLinked: "Not linked",
         statusActive: "Active ✓", descNotLinked: "Link your Apple ID to back up your birthdays to the cloud and restore them on a new iPhone.",
@@ -1033,7 +1153,9 @@
 
       sT("#view-home .header h1", t("appTitle"));
       sT("#view-home .header button", t("addBtn"));
-      sT("#widgetPreview", t("loadingWidget"));
+      // Don't overwrite widgetPreview if it already has rendered rows
+      const wp = document.getElementById("widgetPreview");
+      if (wp && !wp.querySelector(".w-row")) wp.textContent = t("loadingWidget");
 
       sT('#sortSelect option[value="upcoming"]', t("sortDate"));
       sT('#sortSelect option[value="first_name"]', t("sortFirstName"));
@@ -1048,8 +1170,12 @@
 
       // Card 0: Widget
       if (cards[0]) {
-        const wr = cards[0].querySelectorAll(".setting-row span");
-        [t("lblTheme"), t("lblRowCount"), t("lblFirstRow")].forEach((txt, i) => { if (wr[i]) wr[i].textContent = txt; });
+        sT("#lblSettingTheme", t("lblTheme"));
+        sT("#lblSettingRows", t("lblRowCount"));
+        sT("#lblSettingFirstRow", t("lblFirstRow"));
+        sT("#segFirstPast", APP_LANG === "fr" ? "Passé" : "Past");
+        sT("#segFirstNext", APP_LANG === "fr" ? "Prochain" : "Next");
+        syncWidgetControlsUI();
         const sum = cards[0].querySelector("details summary");
         if (sum) sum.textContent = t("widgetGuideSummary");
         const gp = cards[0].querySelectorAll("details div p");
@@ -1129,7 +1255,9 @@
       }
       sT("#appleDontRemindRow span", t("appleModalDontRemind"));
       if (appleBtns[1]) appleBtns[1].textContent = t("appleModalLater");
-      sT("#btnOpenWidgetTutorial", t("btnWatchTutorial"));
+      sT("#lblWidgetTutorialLink", APP_LANG === "fr" ? "🎬 Comment installer le widget ?" : "🎬 How to install the widget?");
+      sT("#lblNotifToggle", APP_LANG === "fr" ? "Activer les rappels" : "Enable reminders");
+      sT("#lblNotifWhen", t("lblReminder"));
       sT("#tutModalTitle", t("tutTitle"));
       sT("#tutModalDesc", t("tutDesc"));
       sT("#tutFallbackText", t("tutVideoMissing"));
@@ -1301,7 +1429,8 @@
       // Du plus ancien (115 ans) au plus récent (0 an), puis "Sans année" en bas
       for (let age = 115; age >= 0; age--) {
         const y = thisYear - age - (birthdayPassedThisYear ? 0 : 1);
-        items.push({ value: String(y), label: `${y} (${t("ageUnit", age)})` });
+        const inYearLabel = APP_LANG === "fr" ? `${t("ageUnit", age)} en ${thisYear}` : `${t("ageUnit", age)} in ${thisYear}`;
+        items.push({ value: String(y), label: `${y} (${inYearLabel})` });
       }
       items.push({
         value: "",
@@ -1509,6 +1638,7 @@
 
     function getLocalSettingsObj() {
       return {
+        notifEnabled: document.getElementById("notifEnabled")?.checked ?? true,
         notifDay: document.getElementById("notifDay").value,
         notifTime: document.getElementById("notifTime").value,
         widgetRowCount: document.getElementById("widgetRowCount").value,
@@ -1532,6 +1662,12 @@
         const s = user && user.user_metadata && user.user_metadata.settings;
         if (!s) return;
 
+        if (s.notifEnabled !== undefined && s.notifEnabled !== null) {
+          localStorage.setItem("notifEnabled", s.notifEnabled ? "true" : "false");
+          const chk = document.getElementById("notifEnabled");
+          if (chk) chk.checked = Boolean(s.notifEnabled);
+          syncNotifUIState();
+        }
         if (s.notifDay !== undefined && s.notifDay !== null) {
           localStorage.setItem("notifDay", String(s.notifDay));
           document.getElementById("notifDay").value = String(s.notifDay);
@@ -1557,26 +1693,45 @@
 
     async function init() {
       applyStaticTranslations();
+      const savedNotifEnabled = localStorage.getItem("notifEnabled");
+      const notifChk = document.getElementById("notifEnabled");
+      if (notifChk) notifChk.checked = savedNotifEnabled !== "false";
+      syncNotifUIState();
       const savedTime = localStorage.getItem("notifTime");
       if (savedTime) document.getElementById("notifTime").value = savedTime;
       const savedDay = localStorage.getItem("notifDay");
       if (savedDay !== null) document.getElementById("notifDay").value = savedDay;
       const savedRowCount = localStorage.getItem("widgetRowCount");
-      if (savedRowCount) document.getElementById("widgetRowCount").value = savedRowCount;
+      if (savedRowCount && savedRowCount !== "3") document.getElementById("widgetRowCount").value = savedRowCount;
       const savedFirstRow = localStorage.getItem("widgetFirstRow");
       if (savedFirstRow) document.getElementById("widgetFirstRow").value = savedFirstRow;
       const savedTheme = localStorage.getItem("widgetTheme") || "yellow";
       document.getElementById("widgetTheme").value = savedTheme;
       document.getElementById("widgetPreview").dataset.theme = savedTheme;
+      syncWidgetControlsUI();
+      try {
+        const cached = JSON.parse(localStorage.getItem("bday_cached_list_v1") || "null");
+        if (Array.isArray(cached)) {
+          allBirthdays = cached;
+          renderUI();
+          renderWidgetPreview(buildWidgetRows());
+        }
+      } catch (e) {}
       const sortEl = document.getElementById("sortSelect");
       if (sortEl) sortEl.value = currentSort;
 
-      const { data: { session } } = await db.auth.getSession();
-      if (!session) await db.auth.signInAnonymously();
+      renderUI();
+      renderWidgetPreview(buildWidgetRows());
 
-      await pullSettingsFromCloud();
-      await loadBirthdays();
-      await deduplicateBirthdays();
+      try {
+        const { data: { session } } = await db.auth.getSession();
+        if (!session) await db.auth.signInAnonymously();
+        await pullSettingsFromCloud();
+        await loadBirthdays();
+        await deduplicateBirthdays();
+      } catch (e) {
+        console.error("Init sync error:", e);
+      }
       if (window.Capacitor?.Plugins?.App?.getLaunchUrl) {
         try {
           const launch = await window.Capacitor.Plugins.App.getLaunchUrl();
@@ -1600,6 +1755,7 @@
       const { data, error } = await db.from("birthdays").select("*");
       if (error) return alert(error.message);
       allBirthdays = data || [];
+      try { localStorage.setItem("bday_cached_list_v1", JSON.stringify(allBirthdays)); } catch (e) {}
       // [WidgetSyncGuaranteed]
       if (typeof updateWidgetAndNotifications === "function") {
         await updateWidgetAndNotifications();
@@ -1666,7 +1822,9 @@
       }
 
       closeAddModal();
+      window.__canAskNotifPermission = true;
       await loadBirthdays();
+      checkContextualOnboardingPrompts();
     }
 
     async function deleteBirthday(id) {
@@ -1788,7 +1946,18 @@
       listEl.innerHTML = "";
 
       if (!filtered.length) {
-        listEl.innerHTML = `<p style='color:var(--muted);text-align:center;margin:12px 0;'>${t("noBirthdays")}</p>`;
+        const isAppleLinked = localStorage.getItem("bday_apple_linked") === "true";
+        listEl.innerHTML = `
+          <div class="onboarding-inline-card">
+            <div style="font-size:34px; margin-bottom:8px;">🎂</div>
+            <div style="font-size:16px; font-weight:700; margin-bottom:4px;">${APP_LANG === "fr" ? "Aucun anniversaire enregistré" : "No birthdays yet"}</div>
+            <p style="font-size:13px; color:var(--muted); margin:0 0 14px; line-height:1.4;">
+              ${APP_LANG === "fr" ? "Ajoutez vos proches pour les afficher dans votre widget iOS et recevoir un rappel." : "Add your loved ones to display them on your iOS widget and get reminders."}
+            </p>
+            <button type="button" onclick="openAddModal()" style="margin-bottom:8px;">${t("addBtn")}</button>
+            ${!isAppleLinked ? `<button type="button" onclick="linkAccountWithApple()" class="secondary" style="font-size:13px; display:flex; align-items:center; justify-content:center; gap:6px;"><span></span> <span>${APP_LANG === "fr" ? "Déjà un compte ? Restaurer avec Apple" : "Already have an account? Restore with Apple"}</span></button>` : ""}
+          </div>
+        `;
         return;
       }
 
@@ -1850,6 +2019,77 @@
         row.appendChild(delBtn);
         listEl.appendChild(row);
       });
+    }
+
+    
+    function syncWidgetControlsUI() {
+      const theme = document.getElementById("widgetTheme")?.value || "yellow";
+      const rows = document.getElementById("widgetRowCount")?.value || "4";
+      const first = document.getElementById("widgetFirstRow")?.value || "past";
+
+      document.querySelectorAll("#themeSwatches .theme-swatch").forEach(btn => {
+        btn.classList.toggle("active", btn.dataset.val === theme);
+      });
+      document.querySelectorAll("#rowCountSegments .seg-btn").forEach(btn => {
+        btn.classList.toggle("active", btn.dataset.val === String(rows));
+      });
+      document.querySelectorAll("#firstRowSegments .seg-btn").forEach(btn => {
+        btn.classList.toggle("active", btn.dataset.val === first);
+      });
+    }
+
+    function selectWidgetTheme(val) {
+      document.getElementById("widgetTheme").value = val;
+      syncWidgetControlsUI();
+      saveWidgetSettings();
+    }
+
+    function selectWidgetRowCount(val) {
+      document.getElementById("widgetRowCount").value = val;
+      syncWidgetControlsUI();
+      saveWidgetSettings();
+    }
+
+    function selectWidgetFirstRow(val) {
+      document.getElementById("widgetFirstRow").value = val;
+      syncWidgetControlsUI();
+      saveWidgetSettings();
+    }
+
+    function checkContextualOnboardingPrompts() {
+      if (window.__incomingImportPending) return;
+      const count = Array.isArray(allBirthdays) ? allBirthdays.length : 0;
+
+      // 1. Tutoriel widget : uniquement quand l utilisateur a déjà ajouté au moins 2 anniversaires
+      const isRestoredApple = localStorage.getItem("bday_apple_linked") === "true";
+      if (((isRestoredApple && count >= 1) || count >= 2) && !localStorage.getItem("birthdays_widget_tutorial_seen_v1")) {
+        setTimeout(() => {
+          if (!window.__incomingImportPending && typeof window.openWidgetTutorial === "function") {
+            window.openWidgetTutorial();
+          }
+        }, 450);
+        return;
+      }
+
+      // 2. Sauvegarde Apple : proposée une fois 3 anniversaires atteints (et tutoriel déjà vu)
+      if (
+        count >= 3 &&
+        localStorage.getItem("birthdays_widget_tutorial_seen_v1") &&
+        localStorage.getItem("bday_apple_linked") !== "true" &&
+        localStorage.getItem("bday_dont_remind_apple") !== "true" &&
+        !localStorage.getItem("bday_apple_prompted_v2")
+      ) {
+        localStorage.setItem("bday_apple_prompted_v2", "true");
+        setTimeout(() => {
+          const modal = document.getElementById("appleLinkModal");
+          const dontRemindRow = document.getElementById("appleDontRemindRow");
+          const titleEl = document.getElementById("appleModalTitle");
+          if (!modal || window.__incomingImportPending) return;
+          if (titleEl && typeof t === "function") titleEl.textContent = t("appleModalTitle");
+          if (dontRemindRow) dontRemindRow.style.display = "flex";
+          modal.style.setProperty("display", "flex", "important");
+        }, 500);
+      }
     }
 
     function saveWidgetSettings() {
@@ -1929,28 +2169,45 @@
     }
 
     function renderWidgetPreview(rows) {
-      const el = document.getElementById("widgetPreview");
-      el.dataset.theme = document.getElementById("widgetTheme")?.value || localStorage.getItem("widgetTheme") || "yellow";
-      if (!rows.length) {
-        el.innerHTML = `<div style='text-align:center;color:#6b7280;font-size:14px;'>${t("emptyWidgetHint")}</div>`;
-        return;
-      }
-      const maxLen = Math.max(...rows.map(r => (r.name || "").length), 5);
-      const colWidth = Math.min(Math.max(maxLen + 1, 6), 15);
-      el.style.setProperty("--name-col", `${colWidth}ch`);
+      const theme = document.getElementById("widgetTheme")?.value || localStorage.getItem("widgetTheme") || "yellow";
+      const mainEl = document.getElementById("widgetPreview");
+      const settingsEl = document.getElementById("settingsWidgetPreview");
 
-      el.innerHTML = rows.map((r, i) => {
-        const rowHtml = `
-          <div class="w-row w-${r.type}">
-            <span style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${r.name}</span>
-            <span style="text-align:center;white-space:nowrap;">${r.date}</span>
-            <span style="text-align:right;white-space:nowrap;">${r.age}</span>
-          </div>
-        `;
-        const nextRow = rows[i + 1];
-        const showSep = nextRow && r.type !== "today" && nextRow.type !== "today";
-        return rowHtml + (showSep ? `<div class="w-sep"></div>` : "");
-      }).join("");
+      const renderInto = (el, dataRows, isSettings) => {
+        if (!el) return;
+        el.dataset.theme = theme;
+        if (!dataRows || !dataRows.length) {
+          if (!isSettings) {
+            el.innerHTML = `<div style="text-align:center;color:var(--widget-past);font-size:14px;padding:6px 0;">${t("emptyWidgetHint")}</div>`;
+            return;
+          }
+          dataRows = [
+            { type: "past", name: "Camille", date: APP_LANG === "fr" ? "14 novembre" : "November 14", age: t("ageUnit", 28) },
+            { type: "today", name: "Lucas", date: t("todayBang"), age: t("ageUnit", 25) },
+            { type: "next", name: "Emma", date: t("tomorrowBang"), age: t("ageUnit", 31) },
+            { type: "future", name: "Hugo", date: APP_LANG === "fr" ? "24 décembre" : "December 24", age: t("ageUnit", 19) }
+          ];
+        }
+        const maxLen = Math.max(...dataRows.map(r => (r.name || "").length), 5);
+        const colWidth = Math.min(Math.max(maxLen + 1, 6), 15);
+        el.style.setProperty("--name-col", `${colWidth}ch`);
+
+        el.innerHTML = dataRows.map((r, i) => {
+          const rowHtml = `
+            <div class="w-row w-${r.type}">
+              <span style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${r.name}</span>
+              <span style="text-align:center;white-space:nowrap;">${r.date}</span>
+              <span style="text-align:right;white-space:nowrap;">${r.age}</span>
+            </div>
+          `;
+          const nextRow = dataRows[i + 1];
+          const showSep = nextRow && r.type !== "today" && nextRow.type !== "today";
+          return rowHtml + (showSep ? `<div class="w-sep"></div>` : "");
+        }).join("");
+      };
+
+      renderInto(mainEl, rows, false);
+      renderInto(settingsEl, rows, true);
     }
 
     function getWidgetBridge() {
@@ -1966,7 +2223,11 @@
 
     async function updateWidgetAndNotifications() {
       const rows = buildWidgetRows();
-      renderWidgetPreview(rows);
+      try {
+        renderWidgetPreview(rows);
+      } catch (e) {
+        console.error("Preview render error:", e);
+      }
 
       const rowCount = parseInt(document.getElementById("widgetRowCount")?.value || "4", 10);
       const firstRowMode = document.getElementById("widgetFirstRow")?.value || "past";
@@ -1987,54 +2248,97 @@
         updatedAt: new Date().toTimeString().slice(0, 8)
       });
 
-      if (typeof window.__nativeWidgetSync === "function") {
-        window.__nativeWidgetSync(widgetPayloadJson, false);
-      } else if (window.webkit?.messageHandlers?.widgetSync) {
-        window.webkit.messageHandlers.widgetSync.postMessage({ payload: widgetPayloadJson, allowEmpty: false });
-      }
-      if (getWidgetBridge()) {
-        try {
-          await getWidgetBridge().saveWidgetData({ json: widgetPayloadJson });
-        } catch (e) {}
-      }
-
-      const Notifs = window.Capacitor?.Plugins?.LocalNotifications;
-      if (!Notifs) return;
-
-      const perm = await Notifs.requestPermissions();
-      if (perm.display !== "granted") return;
-
-      const pending = await Notifs.getPending();
-      if (pending.notifications.length) {
-        await Notifs.cancel({ notifications: pending.notifications });
-      }
-
-      const [hour, minute] = document.getElementById("notifTime").value.split(":").map(Number);
-      const dayOffset = parseInt(document.getElementById("notifDay").value, 10);
-      const now = new Date();
-      const scheduleList = [];
-
-      allBirthdays.forEach((b, idx) => {
-        let bday = new Date(now.getFullYear(), b.birth_month - 1, b.birth_day);
-        if (bday <= now) bday.setFullYear(now.getFullYear() + 1);
-
-        const remindDate = new Date(bday);
-        remindDate.setDate(remindDate.getDate() - dayOffset);
-        remindDate.setHours(hour, minute, 0, 0);
-
-        if (remindDate > now) {
-          const age = b.birth_year ? ` (${t("ageUnit", bday.getFullYear() - b.birth_year)})` : "";
-          const isSameDay = dayOffset === 0;
-          scheduleList.push({
-            id: idx + 1,
-            title: isSameDay ? t("notifTitleToday") : t("notifTitleTomorrow"),
-            body: isSameDay ? t("notifBodyToday", b.first_name, age) : t("notifBodyTomorrow", b.first_name, age),
-            schedule: { at: remindDate }
-          });
+      try {
+        if (typeof window.__nativeWidgetSync === "function") {
+          window.__nativeWidgetSync(widgetPayloadJson, false);
+        } else if (window.webkit?.messageHandlers?.widgetSync) {
+          window.webkit.messageHandlers.widgetSync.postMessage({ payload: widgetPayloadJson, allowEmpty: false });
         }
-      });
+        if (getWidgetBridge()) {
+          await getWidgetBridge().saveWidgetData({ json: widgetPayloadJson });
+        }
+      } catch (e) {
+        console.error("Native widget sync error:", e);
+      }
 
-      if (scheduleList.length) await Notifs.schedule({ notifications: scheduleList });
+      try {
+        const Notifs = window.Capacitor?.Plugins?.LocalNotifications;
+        if (!Notifs) return;
+
+        const notifEnabled = (document.getElementById("notifEnabled")?.checked ?? (localStorage.getItem("notifEnabled") !== "false"));
+        if (!notifEnabled) {
+          const pending = await Notifs.getPending();
+          if (pending.notifications.length) {
+            await Notifs.cancel({ notifications: pending.notifications });
+          }
+          return;
+        }
+
+        if (!allBirthdays.length) return;
+
+        let perm = await Notifs.checkPermissions();
+        if (perm.display !== "granted") {
+          if (!window.__canAskNotifPermission || localStorage.getItem("bday_notif_prompted_v1") === "true") return;
+          localStorage.setItem("bday_notif_prompted_v1", "true");
+          window.__canAskNotifPermission = false;
+          perm = await Notifs.requestPermissions();
+          if (perm.display !== "granted") return;
+        }
+
+        const pending = await Notifs.getPending();
+        if (pending.notifications.length) {
+          await Notifs.cancel({ notifications: pending.notifications });
+        }
+
+        const [hour, minute] = document.getElementById("notifTime").value.split(":").map(Number);
+        const dayOffset = parseInt(document.getElementById("notifDay").value, 10);
+        const now = new Date();
+        const scheduleList = [];
+
+        allBirthdays.forEach((b, idx) => {
+          let bday = new Date(now.getFullYear(), b.birth_month - 1, b.birth_day);
+          if (bday <= now) bday.setFullYear(now.getFullYear() + 1);
+
+          const remindDate = new Date(bday);
+          remindDate.setDate(remindDate.getDate() - dayOffset);
+          remindDate.setHours(hour, minute, 0, 0);
+
+          if (remindDate > now) {
+            const age = b.birth_year ? ` (${t("ageUnit", bday.getFullYear() - b.birth_year)})` : "";
+            const isSameDay = dayOffset === 0;
+            scheduleList.push({
+              id: idx + 1,
+              title: isSameDay ? t("notifTitleToday") : t("notifTitleTomorrow"),
+              body: isSameDay ? t("notifBodyToday", b.first_name, age) : t("notifBodyTomorrow", b.first_name, age),
+              schedule: { at: remindDate }
+            });
+          }
+        });
+
+        if (scheduleList.length) await Notifs.schedule({ notifications: scheduleList });
+      } catch (e) {
+        console.error("Notifications scheduling error:", e);
+      }
+    }
+
+    function syncNotifUIState() {
+      const chk = document.getElementById("notifEnabled");
+      const wrap = document.getElementById("notifScheduleWrap");
+      if (!chk || !wrap) return;
+      const enabled = chk.checked;
+      wrap.style.opacity = enabled ? "1" : "0.45";
+      wrap.style.pointerEvents = enabled ? "auto" : "none";
+    }
+
+    function toggleNotifEnabled() {
+      const enabled = document.getElementById("notifEnabled").checked;
+      localStorage.setItem("notifEnabled", enabled ? "true" : "false");
+      syncNotifUIState();
+      if (enabled) {
+        window.__canAskNotifPermission = true;
+      }
+      updateWidgetAndNotifications();
+      pushSettingsToCloud();
     }
 
     function saveNotifSettings() {
@@ -2328,9 +2632,11 @@
       if (error) return alert(error.message);
 
       document.getElementById("sheetUrl").value = "";
+      window.__canAskNotifPermission = true;
       await loadBirthdays();
       await deduplicateBirthdays();
       switchTab("home");
+      checkContextualOnboardingPrompts();
       if (typeof updateWidgetAndNotifications === "function") {
         await updateWidgetAndNotifications();
       }
@@ -2356,23 +2662,44 @@
       return XLSX.utils.sheet_to_json(workbook.Sheets[workbook.SheetNames[0]], { header: 1, defval: "" });
     }
 
+    async function fetchBufferNativeOrWeb(url) {
+      const CapHttp = window.Capacitor?.Plugins?.CapacitorHttp;
+      if (CapHttp && typeof CapHttp.get === "function") {
+        const resp = await CapHttp.get({ url, responseType: "arraybuffer" });
+        if (resp.status < 200 || resp.status >= 300) {
+          throw new Error(`${t("errAccessDenied")} (HTTP ${resp.status})`);
+        }
+        const b64 = resp.data;
+        const bin = atob(b64);
+        const bytes = new Uint8Array(bin.length);
+        for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+        return bytes.buffer;
+      }
+      const res = await fetch(url);
+      if (!res.ok) throw new Error(`${t("errAccessDenied")} (HTTP ${res.status})`);
+      return await res.arrayBuffer();
+    }
+
     async function importFromUrl() {
       const rawUrl = document.getElementById("sheetUrl").value.trim();
       if (!rawUrl) return alert(t("alertPasteUrl"));
       try {
         const downloadUrl = buildDownloadUrl(rawUrl);
-        let res = await fetch(downloadUrl);
-
-        if (!res.ok && rawUrl.includes("docs.google.com/spreadsheets/d/")) {
-          const gMatch = rawUrl.match(/\/spreadsheets\/d\/([a-zA-Z0-9-_]+)/);
-          if (gMatch) {
-            const fallbackUrl = `https://drive.google.com/uc?export=download&id=${gMatch[1]}`;
-            res = await fetch(fallbackUrl);
+        let buffer;
+        try {
+          buffer = await fetchBufferNativeOrWeb(downloadUrl);
+        } catch (firstErr) {
+          if (rawUrl.includes("docs.google.com/spreadsheets/d/")) {
+            const gMatch = rawUrl.match(/\/spreadsheets\/d\/([a-zA-Z0-9-_]+)/);
+            if (gMatch) {
+              buffer = await fetchBufferNativeOrWeb(`https://drive.google.com/uc?export=download&id=${gMatch[1]}`);
+            } else {
+              throw firstErr;
+            }
+          } else {
+            throw firstErr;
           }
         }
-
-        if (!res.ok) throw new Error(`${t("errAccessDenied")} (HTTP ${res.status})`);
-        const buffer = await res.arrayBuffer();
         const preview = new TextDecoder("utf-8").decode(buffer.slice(0, 200)).trim().toLowerCase();
         if (preview.startsWith("<!doctype html") || preview.startsWith("<html")) {
           throw new Error(t("errPrivateSheet"));
@@ -2465,38 +2792,7 @@
     </button>
   </div>
 </div>
-<script id="apple-modal-trigger">
-  setTimeout(function() {
-    if (window.__incomingImportPending) return;
-    if (localStorage.getItem("bday_apple_linked") === "true") return;
-    if (localStorage.getItem("bday_dont_remind_apple") === "true") return;
 
-    var firstLaunch = localStorage.getItem("bday_first_launch_at");
-    var now = Date.now();
-    var modal = document.getElementById("appleLinkModal");
-    var dontRemindRow = document.getElementById("appleDontRemindRow");
-    var titleEl = document.getElementById("appleModalTitle");
-    if (!modal) return;
-
-    if (!firstLaunch) {
-      localStorage.setItem("bday_first_launch_at", String(now));
-      if (typeof applyStaticTranslations === "function") applyStaticTranslations();
-      if (titleEl && typeof t === "function") titleEl.textContent = t("appleModalTitle");
-      if (dontRemindRow) dontRemindRow.style.display = "none";
-      modal.style.setProperty("display", "flex", "important");
-      return;
-    }
-
-    var elapsed = now - Number(firstLaunch);
-    var reminded7d = localStorage.getItem("bday_reminded_7d") === "true";
-    if (elapsed >= 7 * 24 * 60 * 60 * 1000 && !reminded7d) {
-      localStorage.setItem("bday_reminded_7d", "true");
-      if (titleEl && typeof t === "function") titleEl.textContent = t("appleModalTitle7d");
-      if (dontRemindRow) dontRemindRow.style.display = "flex";
-      modal.style.setProperty("display", "flex", "important");
-    }
-  }, 800);
-</script>
 <script id="supabase-apple-sync">
   window.dismissAppleLinkModal = function() {
     var chk = document.getElementById("chkDontRemindApple");
@@ -2573,7 +2869,8 @@
       await loadBirthdays();
       await deduplicateBirthdays();
       if (window.refreshAppleLinkUI) await window.refreshAppleLinkUI();
-      alert(t("alertAppleLinked"));
+      if (typeof checkContextualOnboardingPrompts === "function") checkContextualOnboardingPrompts();
+      /* Confirmation native iOS suffisante */
     } catch (e) {
       if (e && e.message && !/cancel|1001/i.test(e.message)) {
         alert(t("alertAppleError", e.message));
@@ -2690,11 +2987,9 @@
 
 <div id="widgetTutorialModal" style="display:none; position:fixed; inset:0; background:rgba(0,0,0,0.65); backdrop-filter:blur(6px); -webkit-backdrop-filter:blur(6px); z-index:99999; align-items:center; justify-content:center; padding:20px;">
   <div style="background:#ffffff; border-radius:22px; max-width:360px; width:100%; padding:20px; box-shadow:0 20px 40px rgba(0,0,0,0.28); text-align:center;">
-    <div style="display:flex; justify-content:flex-end; margin-bottom:4px;">
-      <button type="button" id="btnSkipTutorialTop" onclick="closeWidgetTutorial()" style="background:none; border:none; color:#8e8e93; font-size:15px; font-weight:600; cursor:pointer; padding:4px 8px;">Passer</button>
-    </div>
+    
     <h2 id="tutModalTitle" style="margin:0 0 8px; font-size:20px; font-weight:700; color:#1c1c1e;">Ajoutez le widget en 5 secondes</h2>
-    <p id="tutModalDesc" style="margin:0 0 14px; font-size:14px; line-height:1.45; color:#636366;">Maintenez le doigt sur l'icône Birthdays de votre écran d'accueil, puis touchez le widget du milieu pour le transformer instantanément.</p>
+    <p id="tutModalDesc" style="margin:0 0 14px; font-size:14px; line-height:1.45; color:#636366;">Maintenez le doigt sur l'icône Bon anniv' de votre écran d'accueil, puis touchez le widget du milieu pour le transformer instantanément.</p>
     <div style="background:#f2f2f7; border-radius:16px; overflow:hidden; margin-bottom:16px; position:relative; aspect-ratio:9/8; max-height:320px; width:100%; display:flex; align-items:center; justify-content:center;">
       <video id="widgetTutorialVideo" src="widget-tutorial.mp4" playsinline webkit-playsinline muted preload="auto" style="width:100%; height:100%; object-fit:cover; object-position:top center; display:block;" onerror="this.style.display='none'; document.getElementById('tutVideoFallback').style.display='flex';"></video>
       
@@ -2705,7 +3000,6 @@
       </div>
     </div>
     <div style="display:flex; gap:10px;">
-      <button type="button" id="btnSkipTutorialBottom" onclick="closeWidgetTutorial()" style="flex:1; background:#f2f2f7; color:#3a3a3c; border:none; padding:13px; border-radius:12px; font-weight:600; font-size:15px; cursor:pointer;">Passer</button>
       <button type="button" id="btnDoneTutorial" onclick="closeWidgetTutorial()" style="flex:1; background:#007aff; color:#ffffff; border:none; padding:13px; border-radius:12px; font-weight:600; font-size:15px; cursor:pointer;">Compris !</button>
     </div>
   </div>
@@ -2883,13 +3177,7 @@
       try { localStorage.setItem("birthdays_widget_tutorial_seen_v1", "1"); } catch (e) {}
     };
 
-    (function initWidgetTutorial() {
-      var seen = false;
-      try { seen = !!localStorage.getItem("birthdays_widget_tutorial_seen_v1"); } catch (e) {}
-      if (!seen) {
-        setTimeout(function() { if (!window.__incomingImportPending) window.openWidgetTutorial(); }, 500);
-      }
-    })();
+    /* Tutoriel déclenché contextuellement après 2 anniversaires */
   })();
 </script>
 
