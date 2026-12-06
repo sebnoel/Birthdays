@@ -5,7 +5,8 @@
   "main": "index.js",
   "scripts": {
     "test": "echo \"Error: no test specified\" && exit 1",
-    "build": "echo 'No build step needed'"
+    "build": "echo 'No build step needed'",
+    "sync": "npx cap sync ios && node -e \"const fs=require('fs'),p='ios/App/CapApp-SPM/Package.swift';if(fs.existsSync(p))fs.writeFileSync(p,fs.readFileSync(p,'utf8').replace(/\\.v27/g,'.v15'))\""
   },
   "repository": {
     "type": "git",
