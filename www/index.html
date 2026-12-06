@@ -589,8 +589,9 @@
   <div class="floating-bar" id="selectionBar">
     <span id="selectionCount" style="font-size:14px; font-weight:500;">0 sélectionné(s)</span>
     <div style="display:flex; gap:8px;">
-      <button class="secondary" onclick="clearSelection()">Annuler</button>
+      <button style="background:#ff3b30; color:#fff;" onclick="deleteSelected()">Supprimer</button>
       <button onclick="shareSelected()">Partager</button>
+      <button class="secondary" onclick="clearSelection()">Annuler</button>
     </div>
   </div>
 
@@ -739,6 +740,7 @@
         importHelp: "Colonnes reconnues : <strong>Prénom</strong>, <strong>Nom</strong>, <strong>Date</strong>, <strong>Groupe</strong>.",
         sheetPlaceholder: "Lien Google Sheets ou OneDrive...", btnImportUrl: "Importer depuis le lien",
         btnChooseFile: "Choisir un fichier (.xlsx, .csv)", selectedCount: n => `${n} sélectionné(s)`,
+        btnDelete: "Supprimer", confirmDeleteSelected: n => `Supprimer ${n} anniversaire(s) ?`,
         btnCancel: "Annuler", btnShare: "Partager", modalNewTitle: "Nouvel anniversaire",
         modalEditTitle: "Modifier l’anniversaire", btnClose: "Fermer", phFirstName: "Prénom *",
         phLastName: "Nom", phDay: "Jour *", phMonth: "Mois *", phYear: "Année",
@@ -842,6 +844,7 @@
         importHelp: "Recognized columns: <strong>First Name</strong>, <strong>Last Name</strong>, <strong>Date</strong>, <strong>Group</strong>.",
         sheetPlaceholder: "Google Sheets or OneDrive link...", btnImportUrl: "Import from link",
         btnChooseFile: "Choose a file (.xlsx, .csv)", selectedCount: n => `${n} selected`,
+        btnDelete: "Delete", confirmDeleteSelected: n => `Delete ${n} birthday(s)?`,
         btnCancel: "Cancel", btnShare: "Share", modalNewTitle: "New Birthday",
         modalEditTitle: "Edit Birthday", btnClose: "Close", phFirstName: "First name *",
         phLastName: "Last name", phDay: "Day *", phMonth: "Month *", phYear: "Year",
@@ -954,8 +957,9 @@
       sP("#sheetUrl", t("sheetPlaceholder"));
 
       const sb = document.querySelectorAll("#selectionBar button");
-      if (sb[0]) sb[0].textContent = t("btnCancel");
+      if (sb[0]) sb[0].textContent = t("btnDelete");
       if (sb[1]) sb[1].textContent = t("btnShare");
+      if (sb[2]) sb[2].textContent = t("btnCancel");
 
       sT("#addModal .modal-header button", t("btnClose"));
       sP("#firstName", t("phFirstName"));
@@ -1299,9 +1303,21 @@
     }
 
     async function deleteBirthday(id) {
-      if (!confirm(t("confirmDelete"))) return;
+      const ok = await asyncConfirm(t("confirmDelete"));
+      if (!ok) return;
       await db.from("birthdays").delete().eq("id", id);
       selectedIds.delete(id);
+      updateSelectionBar();
+      await loadBirthdays();
+    }
+
+    async function deleteSelected() {
+      if (selectedIds.size === 0) return;
+      const ok = await asyncConfirm(t("confirmDeleteSelected", selectedIds.size));
+      if (!ok) return;
+      const ids = Array.from(selectedIds);
+      await db.from("birthdays").delete().in("id", ids);
+      selectedIds.clear();
       updateSelectionBar();
       await loadBirthdays();
     }
@@ -1758,15 +1774,53 @@
       shareBatch(list);
     }
 
+    function asyncConfirm(message) {
+      return new Promise(function(resolve) {
+        var backdrop = document.createElement("div");
+        backdrop.className = "modal-backdrop";
+        backdrop.style.cssText = "display:flex; z-index:99999;";
+        var sheet = document.createElement("div");
+        sheet.className = "modal-sheet";
+        sheet.style.cssText = "max-width:340px; padding:24px; text-align:center;";
+        var msg = document.createElement("p");
+        msg.style.cssText = "margin:0 0 20px 0; font-size:16px; line-height:1.4;";
+        msg.textContent = message;
+        var btnRow = document.createElement("div");
+        btnRow.style.cssText = "display:flex; gap:12px; justify-content:center;";
+        var btnCancel = document.createElement("button");
+        btnCancel.className = "secondary";
+        btnCancel.style.cssText = "padding:10px 24px; font-size:15px; border-radius:10px;";
+        btnCancel.textContent = lang === "fr" ? "Annuler" : "Cancel";
+        var btnOk = document.createElement("button");
+        btnOk.className = "primary";
+        btnOk.style.cssText = "padding:10px 24px; font-size:15px; border-radius:10px;";
+        btnOk.textContent = "OK";
+        btnRow.appendChild(btnCancel);
+        btnRow.appendChild(btnOk);
+        sheet.appendChild(msg);
+        sheet.appendChild(btnRow);
+        backdrop.appendChild(sheet);
+        document.body.appendChild(backdrop);
+        function cleanup(result) {
+          document.body.removeChild(backdrop);
+          resolve(result);
+        }
+        btnOk.addEventListener("click", function() { cleanup(true); });
+        btnCancel.addEventListener("click", function() { cleanup(false); });
+        backdrop.addEventListener("click", function(e) { if (e.target === backdrop) cleanup(false); });
+      });
+    }
+
     window.Capacitor?.Plugins?.App?.addListener("appUrlOpen", async ({ url }) => {
       const parsed = new URL(url);
       const batchId = parsed.searchParams.get("import") || parsed.searchParams.get("id");
       if (!batchId) return;
 
       const { data, error } = await db.from("shared_batches").select("payload").eq("id", batchId).single();
-      if (error || !data) return alert(t("alertInvalidLink"));
+      if (error || !data) return;
 
-      if (confirm(t("confirmImportShared", data.payload.length))) {
+      const accepted = await asyncConfirm(t("confirmImportShared", data.payload.length));
+      if (accepted) {
         const user = await ensureUser();
         const rows = data.payload.map(item => ({ ...item, user_id: user.id }));
         await db.from("birthdays").insert(rows);
