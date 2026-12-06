@@ -395,6 +395,137 @@
       margin-bottom: 14px;
     }
     .modal-header h2 { margin: 0; font-size: 18px; }
+  
+    .date-trigger-btn {
+      width: 100%;
+      padding: 11px 8px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      font-size: 14px;
+      font-weight: 500;
+      background: #fff;
+      color: var(--muted);
+      text-align: center;
+      cursor: pointer;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .date-trigger-btn.filled {
+      color: var(--text);
+      font-weight: 600;
+    }
+    .date-trigger-btn.active-step {
+      border-color: var(--primary);
+      background: #eef6ff;
+      color: var(--primary);
+      font-weight: 700;
+    }
+    .visual-picker-panel {
+      background: #f2f2f7;
+      border-radius: 14px;
+      padding: 10px;
+      margin-bottom: 12px;
+      border: 1px solid var(--border);
+      height: 226px;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      overflow: hidden;
+    }
+    .day-grid {
+      display: grid;
+      grid-template-columns: repeat(7, 1fr);
+      grid-template-rows: repeat(5, 1fr);
+      gap: 6px;
+      height: 100%;
+    }
+    .month-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      grid-template-rows: repeat(4, 1fr);
+      gap: 6px;
+      height: 100%;
+    }
+    .picker-cell {
+      background: #fff;
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      padding: 0 4px;
+      font-size: 14px;
+      font-weight: 600;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      height: 100%;
+      cursor: pointer;
+    }
+    .picker-cell.selected {
+      background: var(--primary);
+      color: #fff;
+      border-color: var(--primary);
+    }
+    .wheel-container {
+      position: relative;
+      height: 100%;
+      width: 100%;
+      overflow: hidden;
+    }
+    .wheel-highlight {
+      position: absolute;
+      left: 0;
+      right: 0;
+      top: 50%;
+      height: 40px;
+      transform: translateY(-50%);
+      background: #fff;
+      border: 1.5px solid var(--primary);
+      border-radius: 10px;
+      pointer-events: none;
+      box-shadow: 0 2px 6px rgba(0, 122, 255, 0.12);
+    }
+    .wheel-scroller {
+      position: relative;
+      height: 100%;
+      overflow-y: auto;
+      scroll-snap-type: y mandatory;
+      -webkit-overflow-scrolling: touch;
+      scrollbar-width: none;
+      padding: 82px 0;
+      z-index: 2;
+    }
+    .wheel-scroller::-webkit-scrollbar {
+      display: none;
+    }
+    .wheel-item {
+      height: 40px;
+      line-height: 40px;
+      scroll-snap-align: center;
+      text-align: center;
+      font-size: 15px;
+      font-weight: 500;
+      color: var(--muted);
+      cursor: pointer;
+      user-select: none;
+      transition: color 0.12s ease, font-weight 0.12s ease, transform 0.12s ease;
+    }
+    .wheel-item.active {
+      color: var(--primary);
+      font-weight: 700;
+      font-size: 16px;
+    }
+    .group-chip.selected {
+      background: var(--primary);
+      color: #fff;
+      border-color: var(--primary);
+    }
+    .group-chip.new-chip {
+      background: #eef6ff;
+      color: var(--primary);
+      border-color: rgba(0, 122, 255, 0.3);
+      font-weight: 600;
+    }
   </style>
 
   <style>
@@ -596,46 +727,51 @@
   </div>
 
   <div class="modal-backdrop" id="addModal" onclick="if(event.target===this) closeAddModal()">
-    <div class="modal-sheet">
+    <div class="modal-sheet" style="max-height:92vh; overflow-y:auto;">
       <div class="modal-header">
         <h2 id="modalTitle">Nouvel anniversaire</h2>
         <button class="secondary" style="width:auto; padding:6px 12px;" onclick="closeAddModal()">Fermer</button>
       </div>
+
       <input type="hidden" id="editId" value="" />
-      <div class="grid-2">
+      <input type="hidden" id="birthDay" value="" />
+      <input type="hidden" id="birthMonth" value="" />
+      <input type="hidden" id="birthYear" value="" />
+
+      <div class="grid-2" style="margin-bottom:12px;">
         <input id="firstName" placeholder="Prénom *" />
         <input id="lastName" placeholder="Nom" />
       </div>
-      <div style="display:flex; justify-content:flex-end; margin-bottom:8px;">
-        <button type="button" id="btnOpenQuickToday" class="secondary" onclick="openQuickTodayModal()" style="width:auto; padding:6px 12px; font-size:13px; border-radius:999px; background:#eef6ff; color:var(--primary); font-weight:600;">📅 Aujourd'hui</button>
+
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
+        <span id="lblBirthDateSection" style="font-size:12px; font-weight:600; text-transform:uppercase; color:var(--muted); letter-spacing:0.3px;">Date de naissance</span>
+        <button type="button" id="btnOpenQuickToday" class="secondary" onclick="openQuickTodayModal()" style="width:auto; padding:5px 11px; font-size:12px; border-radius:999px; background:#eef6ff; color:var(--primary); font-weight:600; border:none;">📅 Aujourd'hui</button>
       </div>
-      <div class="grid-3">
-        <input id="birthDay" type="number" min="1" max="31" placeholder="Jour *" />
-        <select id="birthMonth">
-          <option value="" disabled selected>Mois *</option>
-          <option value="1">Janvier</option>
-          <option value="2">Février</option>
-          <option value="3">Mars</option>
-          <option value="4">Avril</option>
-          <option value="5">Mai</option>
-          <option value="6">Juin</option>
-          <option value="7">Juillet</option>
-          <option value="8">Août</option>
-          <option value="9">Septembre</option>
-          <option value="10">Octobre</option>
-          <option value="11">Novembre</option>
-          <option value="12">Décembre</option>
-        </select>
-        <input id="birthYear" type="number" min="1900" max="2026" placeholder="Année" />
+
+      <div class="grid-3" style="margin-bottom:8px;">
+        <button type="button" id="btnPickDay" class="date-trigger-btn" onclick="openDatePickerStep('day')">Jour *</button>
+        <button type="button" id="btnPickMonth" class="date-trigger-btn" onclick="openDatePickerStep('month')">Mois *</button>
+        <button type="button" id="btnPickYear" class="date-trigger-btn" onclick="openDatePickerStep('year')">Âge / Année</button>
       </div>
-      <div id="groupSuggestions" class="group-chips"></div>
-      <div class="grid-2" style="margin-bottom:0;">
-        <div>
-          <input id="groupName" list="groupOptions" placeholder="Groupe (libre ou existant)" value="Famille" />
-          <datalist id="groupOptions"></datalist>
+
+      <div id="visualDatePicker" class="visual-picker-panel" style="display:none;">
+        <div id="pickerStepDay" class="day-grid" style="display:none;"></div>
+        <div id="pickerStepMonth" class="month-grid" style="display:none;"></div>
+        <div id="pickerStepYear" class="wheel-container" style="display:none;">
+          <div class="wheel-highlight"></div>
+          <div id="ageYearWheel" class="wheel-scroller"></div>
         </div>
-        <button onclick="saveBirthday()">Enregistrer</button>
       </div>
+
+      <div style="margin-bottom:6px;">
+        <span id="lblGroupSection" style="font-size:12px; font-weight:600; text-transform:uppercase; color:var(--muted); letter-spacing:0.3px;">Groupe</span>
+      </div>
+      <div id="groupSuggestions" class="group-chips" style="margin-bottom:8px;"></div>
+      <div id="newGroupInputWrap" style="display:none; margin-bottom:10px;">
+        <input id="groupName" placeholder="Nom du nouveau groupe..." />
+      </div>
+
+      <button id="btnSaveBirthday" onclick="saveBirthday()" style="margin-top:4px; padding:13px; font-size:16px;">Enregistrer</button>
     </div>
   </div>
 
@@ -964,12 +1100,12 @@
       sT("#addModal .modal-header button", t("btnClose"));
       sP("#firstName", t("phFirstName"));
       sP("#lastName", t("phLastName"));
-      sP("#birthDay", t("phDay"));
-      sP("#birthYear", t("phYear"));
+      updateDateTriggerButtons();
+      
       sP("#groupName", t("phGroup"));
-      sT("#addModal .grid-2:last-of-type button", t("btnSave"));
-      sT('#birthMonth option[value=""]', t("phMonth"));
-      t("months").forEach((m, i) => sT(`#birthMonth option[value="${i + 1}"]`, m));
+      sT("#btnSaveBirthday", t("btnSave"));
+      
+      
 
       sT("#nav-home span:last-child", t("tabBirthdays"));
       sT("#nav-settings span:last-child", t("tabSettings"));
@@ -1025,23 +1161,218 @@
       updateSelectionBar();
     }
 
+    
+    function getExactAgeForDate(day, month, year) {
+      if (!year) return null;
+      const now = new Date();
+      let age = now.getFullYear() - Number(year);
+      if (month && day) {
+        const cm = now.getMonth() + 1;
+        const cd = now.getDate();
+        if (cm < Number(month) || (cm === Number(month) && cd < Number(day))) age--;
+      }
+      return Math.max(0, age);
+    }
+
+    function updateDateTriggerButtons() {
+      const d = document.getElementById("birthDay")?.value;
+      const m = document.getElementById("birthMonth")?.value;
+      const y = document.getElementById("birthYear")?.value;
+
+      const btnD = document.getElementById("btnPickDay");
+      const btnM = document.getElementById("btnPickMonth");
+      const btnY = document.getElementById("btnPickYear");
+      if (!btnD || !btnM || !btnY) return;
+
+      btnD.textContent = d ? String(d).padStart(2, "0") : t("phDay");
+      btnD.classList.toggle("filled", Boolean(d));
+
+      const monthsList = t("months");
+      btnM.textContent = m ? monthsList[Number(m) - 1] : t("phMonth");
+      btnM.classList.toggle("filled", Boolean(m));
+
+      if (y) {
+        const age = getExactAgeForDate(d, m, y);
+        btnY.textContent = `${y} (${t("ageUnit", age)})`;
+        btnY.classList.add("filled");
+      } else {
+        btnY.textContent = APP_LANG === "fr" ? "Âge / Année" : "Age / Year";
+        btnY.classList.remove("filled");
+      }
+    }
+
+    function closeDatePickerStep() {
+      const panel = document.getElementById("visualDatePicker");
+      if (panel) panel.style.display = "none";
+      ["btnPickDay", "btnPickMonth", "btnPickYear"].forEach(id => {
+        document.getElementById(id)?.classList.remove("active-step");
+      });
+    }
+
+    function openDatePickerStep(step) {
+      const panel = document.getElementById("visualDatePicker");
+      const stepDay = document.getElementById("pickerStepDay");
+      const stepMonth = document.getElementById("pickerStepMonth");
+      const stepYear = document.getElementById("pickerStepYear");
+      if (!panel || !stepDay || !stepMonth || !stepYear) return;
+
+      ["btnPickDay", "btnPickMonth", "btnPickYear"].forEach(id => {
+        document.getElementById(id)?.classList.remove("active-step");
+      });
+
+      panel.style.display = "flex";
+      stepDay.style.display = step === "day" ? "grid" : "none";
+      stepMonth.style.display = step === "month" ? "grid" : "none";
+      stepYear.style.display = step === "year" ? "block" : "none";
+
+      if (step === "day") {
+        document.getElementById("btnPickDay")?.classList.add("active-step");
+        const curDay = Number(document.getElementById("birthDay").value || 0);
+        stepDay.innerHTML = "";
+        for (let d = 1; d <= 31; d++) {
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = "picker-cell" + (d === curDay ? " selected" : "");
+          btn.textContent = String(d);
+          btn.onclick = () => {
+            document.getElementById("birthDay").value = String(d);
+            updateDateTriggerButtons();
+            openDatePickerStep("month");
+          };
+          stepDay.appendChild(btn);
+        }
+      } else if (step === "month") {
+        document.getElementById("btnPickMonth")?.classList.add("active-step");
+        const curMonth = Number(document.getElementById("birthMonth").value || 0);
+        const monthsList = t("months");
+        stepMonth.innerHTML = "";
+        monthsList.forEach((mName, idx) => {
+          const mNum = idx + 1;
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = "picker-cell" + (mNum === curMonth ? " selected" : "");
+          btn.textContent = mName;
+          btn.onclick = () => {
+            document.getElementById("birthMonth").value = String(mNum);
+            updateDateTriggerButtons();
+            openDatePickerStep("year");
+          };
+          stepMonth.appendChild(btn);
+        });
+      } else if (step === "year") {
+        document.getElementById("btnPickYear")?.classList.add("active-step");
+        populateAgeYearWheel();
+      }
+    }
+
+    function populateAgeYearWheel() {
+      const wheel = document.getElementById("ageYearWheel");
+      if (!wheel) return;
+      const d = Number(document.getElementById("birthDay").value || 0);
+      const m = Number(document.getElementById("birthMonth").value || 0);
+      const curYear = document.getElementById("birthYear").value;
+
+      const now = new Date();
+      const thisYear = now.getFullYear();
+      const cm = now.getMonth() + 1;
+      const cd = now.getDate();
+      const birthdayPassedThisYear = (m && d) ? (cm > m || (cm === m && cd >= d)) : true;
+
+      // Année par défaut = 25 ans
+      const defaultYear = thisYear - 25 - (birthdayPassedThisYear ? 0 : 1);
+      const targetYear = curYear ? Number(curYear) : defaultYear;
+
+      if (!curYear) {
+        document.getElementById("birthYear").value = String(targetYear);
+        updateDateTriggerButtons();
+      }
+
+      const items = [];
+      // Du plus ancien (115 ans) au plus récent (0 an), puis "Sans année" en bas
+      for (let age = 115; age >= 0; age--) {
+        const y = thisYear - age - (birthdayPassedThisYear ? 0 : 1);
+        items.push({ value: String(y), label: `${y} (${t("ageUnit", age)})` });
+      }
+      items.push({
+        value: "",
+        label: APP_LANG === "fr" ? "Sans année" : "No year"
+      });
+
+      wheel.innerHTML = "";
+      let activeIndex = 0;
+
+      items.forEach((item, idx) => {
+        const div = document.createElement("div");
+        div.className = "wheel-item";
+        div.dataset.value = item.value;
+        div.textContent = item.label;
+        if (item.value === String(targetYear)) {
+          div.classList.add("active");
+          activeIndex = idx;
+        }
+        div.onclick = () => {
+          wheel.scrollTo({ top: idx * 40, behavior: "smooth" });
+        };
+        wheel.appendChild(div);
+      });
+
+      const syncActiveItem = () => {
+        const idx = Math.min(Math.max(Math.round(wheel.scrollTop / 40), 0), items.length - 1);
+        const children = wheel.children;
+        for (let i = 0; i < children.length; i++) {
+          children[i].classList.toggle("active", i === idx);
+        }
+        const chosen = items[idx];
+        if (chosen && document.getElementById("birthYear").value !== chosen.value) {
+          document.getElementById("birthYear").value = chosen.value;
+          updateDateTriggerButtons();
+        }
+      };
+
+      wheel.onscroll = syncActiveItem;
+      requestAnimationFrame(() => {
+        wheel.scrollTop = activeIndex * 40;
+        syncActiveItem();
+      });
+    }
+
     function populateGroupSuggestions() {
-      const existingGroups = [...new Set(allBirthdays.map(b => b.group_name || t("generalGroup")))].sort();
-      document.getElementById("groupOptions").innerHTML = existingGroups
-        .map(g => `<option value="${g.replace(/"/g, "&quot;")}"></option>`)
-        .join("");
+      const defaults = allBirthdays.length === 0 ? [t("defaultGroup")] : [];
+      const existingGroups = [...new Set([...defaults, ...allBirthdays.map(b => b.group_name || t("generalGroup"))])].sort();
+      const inputEl = document.getElementById("groupName");
+      const wrapEl = document.getElementById("newGroupInputWrap");
+      const currentVal = (inputEl?.value || "").trim();
 
       const container = document.getElementById("groupSuggestions");
       container.innerHTML = "";
+
       existingGroups.forEach(g => {
         const chip = document.createElement("span");
-        chip.className = "group-chip";
+        const isSelected = g.toLowerCase() === currentVal.toLowerCase();
+        chip.className = "group-chip" + (isSelected ? " selected" : "");
         chip.textContent = g;
         chip.onclick = () => {
-          document.getElementById("groupName").value = g;
+          inputEl.value = g;
+          if (wrapEl) wrapEl.style.display = "none";
+          populateGroupSuggestions();
         };
         container.appendChild(chip);
       });
+
+      const newChip = document.createElement("span");
+      const isCustom = currentVal && !existingGroups.some(g => g.toLowerCase() === currentVal.toLowerCase());
+      newChip.className = "group-chip new-chip" + (isCustom ? " selected" : "");
+      newChip.textContent = APP_LANG === "fr" ? "+ Nouveau groupe" : "+ New group";
+      newChip.onclick = () => {
+        container.querySelectorAll(".group-chip").forEach(c => c.classList.remove("selected"));
+        newChip.classList.add("selected");
+        if (wrapEl) wrapEl.style.display = "block";
+        inputEl.value = "";
+        inputEl.focus();
+      };
+      container.appendChild(newChip);
+
+      if (wrapEl) wrapEl.style.display = isCustom ? "block" : "none";
     }
 
     
@@ -1109,6 +1440,8 @@
       document.getElementById("birthMonth").value = String(target.getMonth() + 1);
       document.getElementById("birthYear").value = ageVal !== "" ? String(target.getFullYear() - parseInt(ageVal, 10)) : "";
 
+      closeDatePickerStep();
+      updateDateTriggerButtons();
       closeQuickTodayModal();
       const firstNameInput = document.getElementById("firstName");
       if (firstNameInput) firstNameInput.focus();
@@ -1122,7 +1455,10 @@
       document.getElementById("birthDay").value = "";
       document.getElementById("birthMonth").value = "";
       document.getElementById("birthYear").value = "";
-      document.getElementById("groupName").value = currentGroup !== "__ALL__" ? currentGroup : t("defaultGroup");
+      const existingGroups = [...new Set(allBirthdays.map(b => b.group_name || t("generalGroup")))].sort();
+      document.getElementById("groupName").value = currentGroup !== "__ALL__" ? currentGroup : (existingGroups[0] || t("defaultGroup"));
+      closeDatePickerStep();
+      updateDateTriggerButtons();
       populateGroupSuggestions();
       document.getElementById("addModal").style.display = "flex";
     }
@@ -1138,6 +1474,8 @@
       document.getElementById("birthMonth").value = item.birth_month || "";
       document.getElementById("birthYear").value = item.birth_year || "";
       document.getElementById("groupName").value = item.group_name || t("generalGroup");
+      closeDatePickerStep();
+      updateDateTriggerButtons();
       populateGroupSuggestions();
       document.getElementById("addModal").style.display = "flex";
     }
