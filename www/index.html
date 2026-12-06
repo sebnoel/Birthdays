@@ -587,7 +587,7 @@
   </div>
 
   <div class="floating-bar" id="selectionBar">
-    <span id="selectionCount" style="font-size:14px; font-weight:500;">0 sélectionné(s)</span>
+    <span id="selectionCount" style="font-size:14px; font-weight:500;">0 sélectionné</span>
     <div style="display:flex; gap:8px;">
       <button style="background:#ff3b30; color:#fff;" onclick="deleteSelected()">Supprimer</button>
       <button onclick="shareSelected()">Partager</button>
@@ -739,7 +739,7 @@
         btnShareGroupPrefix: "Partager le groupe actif", secImport: "Importer des anniversaires",
         importHelp: "Colonnes reconnues : <strong>Prénom</strong>, <strong>Nom</strong>, <strong>Date</strong>, <strong>Groupe</strong>.",
         sheetPlaceholder: "Lien Google Sheets ou OneDrive...", btnImportUrl: "Importer depuis le lien",
-        btnChooseFile: "Choisir un fichier (.xlsx, .csv)", selectedCount: n => `${n} sélectionné(s)`,
+        btnChooseFile: "Choisir un fichier (.xlsx, .csv)", selectedCount: n => `${n} ${n > 1 ? "sélectionnés" : "sélectionné"}`,
         btnDelete: "Supprimer", confirmDeleteSelected: n => `Supprimer ${n} anniversaire(s) ?`,
         btnCancel: "Annuler", btnShare: "Partager", modalNewTitle: "Nouvel anniversaire",
         modalEditTitle: "Modifier l’anniversaire", btnClose: "Fermer", phFirstName: "Prénom *",
@@ -1216,6 +1216,12 @@
       await pullSettingsFromCloud();
       await loadBirthdays();
       await deduplicateBirthdays();
+      if (window.Capacitor?.Plugins?.App?.getLaunchUrl) {
+        try {
+          const launch = await window.Capacitor.Plugins.App.getLaunchUrl();
+          if (launch && launch.url) await handleIncomingShareUrl(launch.url);
+        } catch (e) {}
+      }
     }
 
     async function ensureUser() {
@@ -1778,10 +1784,10 @@
       return new Promise(function(resolve) {
         var backdrop = document.createElement("div");
         backdrop.className = "modal-backdrop";
-        backdrop.style.cssText = "display:flex; z-index:99999;";
+        backdrop.style.cssText = "display:flex; align-items:center; justify-content:center; padding:20px; z-index:2147483647;";
         var sheet = document.createElement("div");
         sheet.className = "modal-sheet";
-        sheet.style.cssText = "max-width:340px; padding:24px; text-align:center;";
+        sheet.style.cssText = "width:100%; max-width:340px; border-radius:20px; padding:24px; text-align:center; box-shadow:0 16px 36px rgba(0,0,0,0.28);";
         var msg = document.createElement("p");
         msg.style.cssText = "margin:0 0 20px 0; font-size:16px; line-height:1.4;";
         msg.textContent = message;
@@ -1790,7 +1796,7 @@
         var btnCancel = document.createElement("button");
         btnCancel.className = "secondary";
         btnCancel.style.cssText = "padding:10px 24px; font-size:15px; border-radius:10px;";
-        btnCancel.textContent = lang === "fr" ? "Annuler" : "Cancel";
+        btnCancel.textContent = t("btnCancel");
         var btnOk = document.createElement("button");
         btnOk.className = "primary";
         btnOk.style.cssText = "padding:10px 24px; font-size:15px; border-radius:10px;";
@@ -1811,22 +1817,39 @@
       });
     }
 
-    window.Capacitor?.Plugins?.App?.addListener("appUrlOpen", async ({ url }) => {
-      const parsed = new URL(url);
-      const batchId = parsed.searchParams.get("import") || parsed.searchParams.get("id");
-      if (!batchId) return;
+    let handledBatchIds = new Set();
+    async function handleIncomingShareUrl(url) {
+      if (!url) return;
+      try {
+        const parsed = new URL(url);
+        const batchId = parsed.searchParams.get("import") || parsed.searchParams.get("data") || parsed.searchParams.get("id");
+        if (!batchId || handledBatchIds.has(batchId)) return;
+        handledBatchIds.add(batchId);
 
-      const { data, error } = await db.from("shared_batches").select("payload").eq("id", batchId).single();
-      if (error || !data) return;
+        window.__incomingImportPending = true;
+        const { data, error } = await db.from("shared_batches").select("payload").eq("id", batchId).single();
+        if (error || !data) {
+          window.__incomingImportPending = false;
+          return;
+        }
 
-      const accepted = await asyncConfirm(t("confirmImportShared", data.payload.length));
-      if (accepted) {
-        const user = await ensureUser();
-        const rows = data.payload.map(item => ({ ...item, user_id: user.id }));
-        await db.from("birthdays").insert(rows);
-        await loadBirthdays();
-        await deduplicateBirthdays();
+        const accepted = await asyncConfirm(t("confirmImportShared", data.payload.length));
+        if (accepted) {
+          const user = await ensureUser();
+          const rows = data.payload.map(item => ({ ...item, user_id: user.id }));
+          await db.from("birthdays").insert(rows);
+          await loadBirthdays();
+          await deduplicateBirthdays();
+        }
+      } catch (e) {
+        console.error("Import URL error:", e);
+      } finally {
+        window.__incomingImportPending = false;
       }
+    }
+
+    window.Capacitor?.Plugins?.App?.addListener("appUrlOpen", ({ url }) => {
+      handleIncomingShareUrl(url);
     });
 
     function normalizeHeader(str) {
@@ -1977,15 +2000,25 @@
       if (!rawUrl) return alert(t("alertPasteUrl"));
       try {
         const downloadUrl = buildDownloadUrl(rawUrl);
-        const res = await fetch(downloadUrl);
-        if (!res.ok) throw new Error(t("errAccessDenied"));
+        let res = await fetch(downloadUrl);
+
+        if (!res.ok && rawUrl.includes("docs.google.com/spreadsheets/d/")) {
+          const gMatch = rawUrl.match(/\/spreadsheets\/d\/([a-zA-Z0-9-_]+)/);
+          if (gMatch) {
+            const fallbackUrl = `https://drive.google.com/uc?export=download&id=${gMatch[1]}`;
+            res = await fetch(fallbackUrl);
+          }
+        }
+
+        if (!res.ok) throw new Error(`${t("errAccessDenied")} (HTTP ${res.status})`);
         const buffer = await res.arrayBuffer();
         const preview = new TextDecoder("utf-8").decode(buffer.slice(0, 200)).trim().toLowerCase();
         if (preview.startsWith("<!doctype html") || preview.startsWith("<html")) {
           throw new Error(t("errPrivateSheet"));
         }
-        const isCsv = downloadUrl.includes("format=csv");
-        const rows = parseSheetBuffer(buffer, isCsv);
+        const headerBytes = new Uint8Array(buffer.slice(0, 2));
+        const isXlsx = headerBytes[0] === 0x50 && headerBytes[1] === 0x4B;
+        const rows = parseSheetBuffer(buffer, !isXlsx);
         await processWorkbookRows(rows);
       } catch (err) {
         alert(err.message);
@@ -2073,6 +2106,7 @@
 </div>
 <script id="apple-modal-trigger">
   setTimeout(function() {
+    if (window.__incomingImportPending) return;
     if (localStorage.getItem("bday_apple_linked") === "true") return;
     if (localStorage.getItem("bday_dont_remind_apple") === "true") return;
 
@@ -2492,7 +2526,7 @@
       var seen = false;
       try { seen = !!localStorage.getItem("birthdays_widget_tutorial_seen_v1"); } catch (e) {}
       if (!seen) {
-        setTimeout(function() { window.openWidgetTutorial(); }, 500);
+        setTimeout(function() { if (!window.__incomingImportPending) window.openWidgetTutorial(); }, 500);
       }
     })();
   })();
