@@ -82,6 +82,31 @@
       --widget-today-border: #eab308;
       transition: background 0.2s ease, color 0.2s ease;
     }
+    #settingsWidgetPreview {
+      height: 152px;
+      border-radius: 22px;
+      padding: 10px 14px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.08);
+    }
+    #settingsWidgetPreview .w-row {
+      flex: 1;
+      padding: 0 4px;
+      font-size: 14.5px;
+    }
+    #settingsWidgetPreview .w-past {
+      font-size: 13.5px;
+    }
+    #settingsWidgetPreview .w-today {
+      margin: 1px 0;
+      padding: 0 6px;
+    }
+    #settingsWidgetPreview .w-sep {
+      flex-shrink: 0;
+      margin: 0 4px;
+    }
     .widget-preview[data-theme="yellow"] {
       --widget-bg: #fef9c3;
       --widget-text: #1c1c1e;
