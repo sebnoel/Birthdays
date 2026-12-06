@@ -526,6 +526,18 @@
       border-color: rgba(0, 122, 255, 0.3);
       font-weight: 600;
     }
+  
+    .group-chip-input {
+      padding: 5px 12px;
+      border-radius: 14px;
+      border: 1.5px solid var(--primary);
+      background: #fff;
+      color: var(--text);
+      font-size: 12px;
+      font-weight: 600;
+      width: 130px;
+      outline: none;
+    }
   </style>
 
   <style>
@@ -766,10 +778,8 @@
       <div style="margin-bottom:6px;">
         <span id="lblGroupSection" style="font-size:12px; font-weight:600; text-transform:uppercase; color:var(--muted); letter-spacing:0.3px;">Groupe</span>
       </div>
-      <div id="groupSuggestions" class="group-chips" style="margin-bottom:8px;"></div>
-      <div id="newGroupInputWrap" style="display:none; margin-bottom:10px;">
-        <input id="groupName" placeholder="Nom du nouveau groupe..." />
-      </div>
+      <div id="groupSuggestions" class="group-chips" style="margin-bottom:12px; align-items:center;"></div>
+      <input type="hidden" id="groupName" value="" />
 
       <button id="btnSaveBirthday" onclick="saveBirthday()" style="margin-top:4px; padding:13px; font-size:16px;">Enregistrer</button>
     </div>
@@ -1336,43 +1346,56 @@
       });
     }
 
-    function populateGroupSuggestions() {
+    function populateGroupSuggestions(editNewMode = false) {
       const defaults = allBirthdays.length === 0 ? [t("defaultGroup")] : [];
       const existingGroups = [...new Set([...defaults, ...allBirthdays.map(b => b.group_name || t("generalGroup"))])].sort();
-      const inputEl = document.getElementById("groupName");
-      const wrapEl = document.getElementById("newGroupInputWrap");
-      const currentVal = (inputEl?.value || "").trim();
+      const hiddenInput = document.getElementById("groupName");
+      const currentVal = (hiddenInput?.value || "").trim();
 
       const container = document.getElementById("groupSuggestions");
       container.innerHTML = "";
 
       existingGroups.forEach(g => {
         const chip = document.createElement("span");
-        const isSelected = g.toLowerCase() === currentVal.toLowerCase();
+        const isSelected = !editNewMode && g.toLowerCase() === currentVal.toLowerCase();
         chip.className = "group-chip" + (isSelected ? " selected" : "");
         chip.textContent = g;
         chip.onclick = () => {
-          inputEl.value = g;
-          if (wrapEl) wrapEl.style.display = "none";
-          populateGroupSuggestions();
+          hiddenInput.value = g;
+          populateGroupSuggestions(false);
         };
         container.appendChild(chip);
       });
 
-      const newChip = document.createElement("span");
       const isCustom = currentVal && !existingGroups.some(g => g.toLowerCase() === currentVal.toLowerCase());
-      newChip.className = "group-chip new-chip" + (isCustom ? " selected" : "");
-      newChip.textContent = APP_LANG === "fr" ? "+ Nouveau groupe" : "+ New group";
-      newChip.onclick = () => {
-        container.querySelectorAll(".group-chip").forEach(c => c.classList.remove("selected"));
-        newChip.classList.add("selected");
-        if (wrapEl) wrapEl.style.display = "block";
-        inputEl.value = "";
-        inputEl.focus();
-      };
-      container.appendChild(newChip);
 
-      if (wrapEl) wrapEl.style.display = isCustom ? "block" : "none";
+      if (editNewMode || isCustom) {
+        const inlineInput = document.createElement("input");
+        inlineInput.type = "text";
+        inlineInput.className = "group-chip-input";
+        inlineInput.placeholder = APP_LANG === "fr" ? "Nom du groupe..." : "Group name...";
+        inlineInput.value = isCustom ? currentVal : "";
+        inlineInput.oninput = () => {
+          hiddenInput.value = inlineInput.value;
+        };
+        inlineInput.onkeydown = (e) => {
+          if (e.key === "Enter") {
+            e.preventDefault();
+            inlineInput.blur();
+          }
+        };
+        container.appendChild(inlineInput);
+        if (editNewMode) setTimeout(() => inlineInput.focus(), 10);
+      } else {
+        const newChip = document.createElement("span");
+        newChip.className = "group-chip new-chip";
+        newChip.textContent = APP_LANG === "fr" ? "+ Nouveau" : "+ New";
+        newChip.onclick = () => {
+          hiddenInput.value = "";
+          populateGroupSuggestions(true);
+        };
+        container.appendChild(newChip);
+      }
     }
 
     
