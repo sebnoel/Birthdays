@@ -10,8 +10,18 @@ struct WidgetRow: Codable, Identifiable {
     let age: String
 }
 
+struct RawBirthday: Codable {
+    let first_name: String
+    let birth_day: Int
+    let birth_month: Int
+    let birth_year: Int?
+}
+
 struct WidgetPayload: Codable {
     let rows: [WidgetRow]
+    let birthdays: [RawBirthday]?
+    let rowCount: Int?
+    let firstRowMode: String?
     let updatedAt: String
     let theme: String?
     var diag: String? = nil
@@ -51,18 +61,114 @@ struct Provider: TimelineProvider {
     func placeholder(in context: Context) -> BirthdayEntry { BirthdayEntry(date: Date(), payload: samplePayload()) }
     func getSnapshot(in context: Context, completion: @escaping (BirthdayEntry) -> ()) { completion(BirthdayEntry(date: Date(), payload: context.isPreview ? samplePayload() : loadPayload())) }
     func getTimeline(in context: Context, completion: @escaping (Timeline<BirthdayEntry>) -> ()) {
-        let payload = loadPayload()
+        let basePayload = loadPayload()
         let now = Date()
-        if payload.rows.isEmpty {
-            // No data yet — show friendly message, retry soon
-            let entry = BirthdayEntry(date: now, payload: payload)
-            let retryDate = now.addingTimeInterval(60)
-            completion(Timeline(entries: [entry], policy: .after(retryDate)))
-        } else {
-            let entry = BirthdayEntry(date: now, payload: payload)
-            let nextMidnight = Calendar.current.startOfDay(for: now.addingTimeInterval(86400))
-            completion(Timeline(entries: [entry], policy: .after(nextMidnight)))
+        if basePayload.rows.isEmpty && (basePayload.birthdays?.isEmpty ?? true) {
+            let entry = BirthdayEntry(date: now, payload: basePayload)
+            completion(Timeline(entries: [entry], policy: .after(now.addingTimeInterval(60))))
+            return
         }
+
+        var entries: [BirthdayEntry] = [
+            BirthdayEntry(date: now, payload: buildPayload(from: basePayload, for: now))
+        ]
+        let cal = Calendar.current
+        let startOfToday = cal.startOfDay(for: now)
+        for dayOffset in 1...35 {
+            if let futureMidnight = cal.date(byAdding: .day, value: dayOffset, to: startOfToday),
+               let refreshDate = cal.date(byAdding: .second, value: 1, to: futureMidnight) {
+                entries.append(BirthdayEntry(date: refreshDate, payload: buildPayload(from: basePayload, for: refreshDate)))
+            }
+        }
+        completion(Timeline(entries: entries, policy: .atEnd))
+    }
+
+    private func buildPayload(from base: WidgetPayload, for targetDate: Date) -> WidgetPayload {
+        guard let list = base.birthdays, !list.isEmpty else { return base }
+        let cal = Calendar.current
+        let today = cal.startOfDay(for: targetDate)
+        let currentYear = cal.component(.year, from: today)
+        let count = base.rowCount ?? max(base.rows.count, 4)
+        let firstMode = base.firstRowMode ?? "past"
+        let fr = isFrenchLocale
+
+        let df = DateFormatter()
+        df.locale = Locale(identifier: fr ? "fr_FR" : "en_US")
+        df.dateFormat = "d MMMM"
+
+        func ageText(_ age: Int) -> String {
+            fr ? "\(age) \(age > 1 ? "ans" : "an")" : "\(age) \(age > 1 ? "yrs" : "yr")"
+        }
+
+        struct Enriched {
+            let name: String
+            let diffDays: Int
+            let daysSinceLast: Int
+            let nextLabel: String
+            let nextAge: String
+            let pastLabel: String
+            let pastAge: String
+        }
+
+        let enriched: [Enriched] = list.compactMap { b in
+            var nextComps = DateComponents(year: currentYear, month: b.birth_month, day: b.birth_day)
+            guard var nextDate = cal.date(from: nextComps) else { return nil }
+            if nextDate < today {
+                nextComps.year = currentYear + 1
+                nextDate = cal.date(from: nextComps) ?? nextDate
+            }
+            let diffDays = cal.dateComponents([.day], from: today, to: nextDate).day ?? 0
+            let nextYear = cal.component(.year, from: nextDate)
+            let turningAge = b.birth_year != nil ? ageText(max(0, nextYear - b.birth_year!)) : ""
+
+            var lastComps = DateComponents(year: currentYear, month: b.birth_month, day: b.birth_day)
+            var lastDate = cal.date(from: lastComps) ?? today
+            if lastDate >= today {
+                lastComps.year = currentYear - 1
+                lastDate = cal.date(from: lastComps) ?? lastDate
+            }
+            let daysSinceLast = cal.dateComponents([.day], from: lastDate, to: today).day ?? 0
+            let lastYear = cal.component(.year, from: lastDate)
+            let pastAge = b.birth_year != nil ? ageText(max(0, lastYear - b.birth_year!)) : ""
+
+            let label: String
+            if diffDays == 0 {
+                label = fr ? "🎂 Aujourd'hui !" : "🎂 Today!"
+            } else if diffDays == 1 {
+                label = fr ? "Demain !" : "Tomorrow!"
+            } else {
+                label = df.string(from: nextDate)
+            }
+
+            return Enriched(name: b.first_name, diffDays: diffDays, daysSinceLast: daysSinceLast, nextLabel: label, nextAge: turningAge, pastLabel: df.string(from: lastDate), pastAge: pastAge)
+        }
+
+        var rows: [WidgetRow] = []
+        var upcomingLimit = count
+        var pastPicked: Enriched? = nil
+
+        if firstMode == "past", let recentPast = enriched.min(by: { $0.daysSinceLast < $1.daysSinceLast }) {
+            pastPicked = recentPast
+            rows.append(WidgetRow(type: "past", name: recentPast.name, date: recentPast.pastLabel, age: recentPast.pastAge))
+            upcomingLimit = max(0, count - 1)
+        }
+
+        let upcoming = enriched
+            .filter { item in
+                guard let p = pastPicked else { return true }
+                return !(item.name == p.name && item.diffDays == p.diffDays && item.daysSinceLast == p.daysSinceLast)
+            }
+            .sorted { $0.diffDays < $1.diffDays }
+
+        let nextDiff = upcoming.first?.diffDays
+        for item in upcoming.prefix(upcomingLimit) {
+            let isToday = item.diffDays == 0
+            let isNext = !isToday && item.diffDays == nextDiff
+            let rowType = isToday ? "today" : (isNext ? "next" : "future")
+            rows.append(WidgetRow(type: rowType, name: item.name, date: item.nextLabel, age: item.nextAge))
+        }
+
+        return WidgetPayload(rows: rows, birthdays: base.birthdays, rowCount: base.rowCount, firstRowMode: base.firstRowMode, updatedAt: base.updatedAt, theme: base.theme, diag: base.diag)
     }
     func loadPayload() -> WidgetPayload {
         let suite = "group.com.sebnoel.birthdays"
