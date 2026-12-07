@@ -19,9 +19,9 @@ struct RawBirthday: Codable {
 
 struct WidgetPayload: Codable {
     let rows: [WidgetRow]
-    let birthdays: [RawBirthday]?
-    let rowCount: Int?
-    let firstRowMode: String?
+    var birthdays: [RawBirthday]? = nil
+    var rowCount: Int? = nil
+    var firstRowMode: String? = nil
     let updatedAt: String
     let theme: String?
     var diag: String? = nil
