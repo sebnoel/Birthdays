@@ -2332,9 +2332,9 @@
           diffDays,
           daysSinceLast,
           nextLabel: label,
-          nextAgeText: turningAge ? t("ageUnit", turningAge) : "",
+          nextAgeText: turningAge !== null ? t("ageUnit", turningAge) : "",
           pastLabel: fmtDate.format(lastDate),
-          pastAgeText: pastAge ? t("ageUnit", pastAge) : ""
+          pastAgeText: pastAge !== null ? t("ageUnit", pastAge) : ""
         };
       });
 
