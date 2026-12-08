@@ -208,7 +208,7 @@ struct Provider: TimelineProvider {
             fileList = files.isEmpty ? "empty" : files.prefix(4).joined(separator: ",")
         }
         return WidgetPayload(rows: [], updatedAt: "--:--:--", theme: "yellow",
-            diag: ((Bundle.main.preferredLocalizations.first ?? "en").hasPrefix("fr") ? "Touchez le widget pour charger vos anniversaires" : "Tap the widget to load your birthdays"))
+            diag: ((Locale.preferredLanguages.first ?? "en").hasPrefix("fr") ? "Touchez le widget pour charger vos anniversaires" : "Tap the widget to load your birthdays"))
     }
     private func samplePayload() -> WidgetPayload {
         isFrenchLocale
