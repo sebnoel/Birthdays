@@ -2405,8 +2405,9 @@
               <span style="text-align:right;white-space:nowrap;">${r.age}</span>
             </div>
           `;
-          const hasNext = i < dataRows.length - 1;
-          return rowHtml + (hasNext ? `<div class="w-sep"></div>` : "");
+          const nextRow = dataRows[i + 1];
+          const showSep = nextRow && r.type !== "today" && nextRow.type !== "today";
+          return rowHtml + (showSep ? `<div class="w-sep"></div>` : "");
         }).join("");
       };
 
