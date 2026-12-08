@@ -1764,15 +1764,78 @@
       return user;
     }
 
+    function isNetworkOfflineError(err) {
+      if (!navigator.onLine) return true;
+      const msg = String(err?.message || err || "").toLowerCase();
+      return msg.includes("load failed") || msg.includes("failed to fetch") || msg.includes("network") || msg.includes("offline");
+    }
+
+    function queueOfflineOp(op) {
+      try {
+        const q = JSON.parse(localStorage.getItem("bday_pending_sync_v1") || "[]");
+        q.push(op);
+        localStorage.setItem("bday_pending_sync_v1", JSON.stringify(q));
+      } catch (e) {}
+    }
+
+    async function flushOfflineQueue() {
+      if (!navigator.onLine) return;
+      let q = [];
+      try {
+        q = JSON.parse(localStorage.getItem("bday_pending_sync_v1") || "[]");
+      } catch (e) {}
+      if (!q.length) return;
+
+      const remaining = [];
+      for (const op of q) {
+        try {
+          if (op.type === "delete_ids" && Array.isArray(op.ids) && op.ids.length) {
+            const { error } = await db.from("birthdays").delete().in("id", op.ids);
+            if (error) throw error;
+          } else if (op.type === "upsert" && op.payload) {
+            if (op.id && !String(op.id).startsWith("local_")) {
+              const { error } = await db.from("birthdays").update(op.payload).eq("id", op.id);
+              if (error) throw error;
+            } else {
+              const { error } = await db.from("birthdays").insert(op.payload);
+              if (error) throw error;
+            }
+          }
+        } catch (err) {
+          remaining.push(op);
+        }
+      }
+      try { localStorage.setItem("bday_pending_sync_v1", JSON.stringify(remaining)); } catch (e) {}
+    }
+
+    window.addEventListener("online", async () => {
+      await flushOfflineQueue();
+      await loadBirthdays();
+    });
+
     async function loadBirthdays() {
-      const { data, error } = await db.from("birthdays").select("*");
-      if (error) return alert(error.message);
+      await flushOfflineQueue();
+      const { data, error } = await db
+        .from("birthdays")
+        .select("*")
+        .order("birth_month", { ascending: true })
+        .order("birth_day", { ascending: true });
+
+      if (error) {
+        console.warn("Offline or fetch error in loadBirthdays, keeping local cache:", error.message);
+        if (!allBirthdays.length) {
+          try {
+            const cached = JSON.parse(localStorage.getItem("bday_cached_list_v1") || "[]");
+            if (Array.isArray(cached) && cached.length) allBirthdays = cached;
+          } catch (e) {}
+        }
+        renderUI();
+        await updateWidgetAndNotifications();
+        return;
+      }
+
       allBirthdays = data || [];
       try { localStorage.setItem("bday_cached_list_v1", JSON.stringify(allBirthdays)); } catch (e) {}
-      // [WidgetSyncGuaranteed]
-      if (typeof updateWidgetAndNotifications === "function") {
-        await updateWidgetAndNotifications();
-      }
       renderUI();
       await updateWidgetAndNotifications();
     }
@@ -1841,12 +1904,25 @@
     }
 
     async function deleteBirthday(id) {
-      const ok = await asyncConfirm(t("confirmDelete"));
-      if (!ok) return;
-      await db.from("birthdays").delete().eq("id", id);
-      selectedIds.delete(id);
-      updateSelectionBar();
-      await loadBirthdays();
+      if (!confirm(t("confirmDeleteOne"))) return;
+      allBirthdays = allBirthdays.filter(b => String(b.id) !== String(id));
+      selectedIds.delete(String(id));
+      try { localStorage.setItem("bday_cached_list_v1", JSON.stringify(allBirthdays)); } catch (e) {}
+      renderUI();
+      await updateWidgetAndNotifications();
+
+      if (String(id).startsWith("local_")) return;
+      try {
+        const { error } = await db.from("birthdays").delete().eq("id", id);
+        if (error) throw error;
+        await loadBirthdays();
+      } catch (err) {
+        if (isNetworkOfflineError(err)) {
+          queueOfflineOp({ type: "delete_ids", ids: [id] });
+        } else {
+          alert(err.message);
+        }
+      }
     }
 
     async function deleteSelected() {
