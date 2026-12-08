@@ -4,7 +4,9 @@
 <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <title>Birthdays</title>
+  <script src="vendor/supabase.min.js" onerror="window.__supabaseLoadFailed=true"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="vendor/xlsx.full.min.js" onerror="window.__xlsxLoadFailed=true"></script>
   <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
   <style>
     :root {
@@ -912,7 +914,6 @@
     </div>
   </div>
 
-  
   <div id="quickTodayModal" onclick="if(event.target===this) closeQuickTodayModal()" style="display:none; position:fixed; inset:0; background:rgba(0,0,0,0.5); z-index:60; align-items:center; justify-content:center; padding:20px;">
     <div style="background:var(--card); border-radius:20px; width:100%; max-width:340px; padding:20px; box-shadow:0 16px 36px rgba(0,0,0,0.24);">
       <div class="modal-header" style="margin-bottom:14px;">
@@ -950,7 +951,6 @@
 
       const appUrl = "birthdaysapp://import?data=" + encodeURIComponent(rawImport);
 
-      // Masquer immédiatement toute l interface web avant le rendu du body
       const style = document.createElement("style");
       style.textContent = "body > *:not(#birthdays-redirect-screen) { display: none !important; } body { margin: 0; background: #F2F2F7; font-family: -apple-system, BlinkMacSystemFont, sans-serif; }";
       document.head.appendChild(style);
@@ -971,7 +971,6 @@
         `;
         document.body.prepend(screen);
 
-        // Déclencher automatiquement l ouverture de l app iOS
         window.location.href = appUrl;
         setTimeout(() => {
           const btn = document.getElementById("birthdays-manual-open");
@@ -979,7 +978,6 @@
         }, 1500);
       });
     })();
-
 
     const APP_LANG = (navigator.language || navigator.userLanguage || "fr").toLowerCase().startsWith("fr") ? "fr" : "en";
     document.documentElement.lang = APP_LANG;
@@ -1044,6 +1042,7 @@
         alertAppleNoPlugin: "Plugin Sign in with Apple non détecté.", errAppleNoToken: "Jeton Apple manquant",
         alertAppleLinked: "Compte Apple lié ! Vos anniversaires sont désormais sauvegardés.",
         alertAppleError: m => `Erreur Apple : ${m}`,
+        errOfflineAction: "Connexion Internet requise pour cette action.",
         btnWatchTutorial: "🎬 Voir le tutoriel vidéo",
         tutTitle: "Ajoutez le widget en 5 secondes",
         tutDesc: "Maintenez le doigt sur l’icône Bon anniv' de votre écran d’accueil, puis touchez le widget du milieu pour le transformer instantanément.",
@@ -1147,7 +1146,8 @@
         appleModalBtn: "Continue with Apple", appleModalDontRemind: "Don't remind me again", appleModalLater: "Later",
         alertAppleNoPlugin: "Sign in with Apple plugin not detected.", errAppleNoToken: "Missing Apple identity token",
         alertAppleLinked: "Apple account linked! Your birthdays are now backed up.",
-        alertAppleError: m => `Apple Sign-In error: ${m}`
+        alertAppleError: m => `Apple Sign-In error: ${m}`,
+        errOfflineAction: "Internet connection required for this action."
       }
     };
 
@@ -1160,7 +1160,6 @@
 
       sT("#view-home .header h1", t("appTitle"));
       sT("#view-home .header button", t("addBtn"));
-      // Don't overwrite widgetPreview if it already has rendered rows
       const wp = document.getElementById("widgetPreview");
       if (wp && !wp.querySelector(".w-row")) wp.textContent = t("loadingWidget");
 
@@ -1175,7 +1174,6 @@
 
       const cards = document.querySelectorAll("#view-settings .card");
 
-      // Card 0: Widget
       if (cards[0]) {
         sT("#lblSettingTheme", t("lblTheme"));
         sT("#lblSettingRows", t("lblRowCount"));
@@ -1201,7 +1199,6 @@
       sT('#widgetFirstRow option[value="past"]', t("firstRowPast"));
       sT('#widgetFirstRow option[value="next"]', t("firstRowNext"));
 
-      // Card 1: Notifications
       if (cards[1]) {
         const nr = cards[1].querySelector(".setting-row span");
         if (nr) nr.textContent = t("lblReminder");
@@ -1209,7 +1206,6 @@
       sT('#notifDay option[value="1"]', t("optDayBefore"));
       sT('#notifDay option[value="0"]', t("optSameDay"));
 
-      // Card 2: Backup & Sync
       if (cards[2]) {
         const ba = cards[2].querySelector("div span:first-child");
         if (ba) ba.textContent = t("lblAppleAccount");
@@ -1218,14 +1214,12 @@
         window.refreshAppleLinkUI();
       }
 
-      // Card 3: Export & Share
       if (cards[3]) {
         const eb = cards[3].querySelectorAll("button");
         if (eb[0]) eb[0].textContent = t("btnExportCsv");
         if (eb[1]) eb[1].innerHTML = `${t("btnShareGroupPrefix")} (<span id="activeGroupLabel">${currentGroup === "__ALL__" ? t("allGroup") : currentGroup}</span>)`;
       }
 
-      // Card 4: Import
       if (cards[4]) {
         const ip = cards[4].querySelector("p");
         if (ip) ip.innerHTML = t("importHelp");
@@ -1244,11 +1238,8 @@
       sP("#firstName", t("phFirstName"));
       sP("#lastName", t("phLastName"));
       updateDateTriggerButtons();
-      
       sP("#groupName", t("phGroup"));
       sT("#btnSaveBirthday", t("btnSave"));
-      
-      
 
       sT("#nav-home span:last-child", t("tabBirthdays"));
       sT("#nav-settings span:last-child", t("tabSettings"));
@@ -1282,7 +1273,9 @@
 
     const SUPABASE_URL = "https://fjxtckuxjvzrucuizdav.supabase.co";
     const SUPABASE_KEY = "sb_publishable_x4uBjmyO8UIL9xZt6StCRQ_QmZXx_tg";
-    const db = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+    const db = (window.supabase && typeof window.supabase.createClient === "function")
+      ? window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY)
+      : null;
 
     let allBirthdays = [];
     let currentGroup = "__ALL__";
@@ -1309,7 +1302,6 @@
       updateSelectionBar();
     }
 
-    
     function getExactAgeForDate(day, month, year) {
       if (!year) return null;
       const now = new Date();
@@ -1426,7 +1418,6 @@
       const cd = now.getDate();
       const birthdayPassedThisYear = (m && d) ? (cm > m || (cm === m && cd >= d)) : true;
 
-      // Année par défaut = 25 ans
       const defaultYear = thisYear - 25 - (birthdayPassedThisYear ? 0 : 1);
       const targetYear = curYear ? Number(curYear) : defaultYear;
 
@@ -1436,7 +1427,6 @@
       }
 
       const items = [];
-      // Du plus ancien (115 ans) au plus récent (0 an), puis "Sans année" en bas
       for (let age = 115; age >= 0; age--) {
         const y = thisYear - age - (birthdayPassedThisYear ? 0 : 1);
         const inYearLabel = APP_LANG === "fr" ? `${t("ageUnit", age)} en ${thisYear}` : `${t("ageUnit", age)} in ${thisYear}`;
@@ -1537,7 +1527,6 @@
       }
     }
 
-    
     function formatRelativeDayLabel(offset) {
       if (offset === -2) return t("quickDayBeforeYesterday");
       if (offset === -1) return t("quickYesterday");
@@ -1556,7 +1545,6 @@
       const now = new Date();
       const base = new Date(now.getFullYear(), now.getMonth(), now.getDate());
 
-      // Liste 1 : -30 jours (hier, avant-hier...) -> 0 (Aujourd'hui) -> +30 jours (demain, après-demain...)
       daySel.innerHTML = "";
       for (let offset = -30; offset <= 30; offset++) {
         const d = new Date(base);
@@ -1568,7 +1556,6 @@
         daySel.appendChild(opt);
       }
 
-      // Liste 2 : "Je ne sais pas" en haut, puis 0 à 120 ans avec 18 sélectionné par défaut
       ageSel.innerHTML = "";
       const unknownOpt = document.createElement("option");
       unknownOpt.value = "";
@@ -1659,15 +1646,22 @@
 
     async function pushSettingsToCloud() {
       try {
-        if (typeof db !== "undefined" && db.auth) {
-          await db.auth.updateUser({ data: { settings: getLocalSettingsObj() } });
-        }
+        if (!db?.auth) return;
+        const { error } = await withShortTimeout(
+          db.auth.updateUser({ data: { settings: getLocalSettingsObj() } }),
+          3000
+        );
+        if (!error) localStorage.removeItem("bday_settings_dirty");
       } catch (e) {}
     }
 
     async function pullSettingsFromCloud() {
       try {
-        if (typeof db === "undefined" || !db.auth) return;
+        if (!db?.auth) return;
+        if (localStorage.getItem("bday_settings_dirty") === "1") {
+          await pushSettingsToCloud();
+          return;
+        }
         const user = await ensureUser();
         const s = user && user.user_metadata && user.user_metadata.settings;
         if (!s) return;
@@ -1723,27 +1717,27 @@
         const cached = JSON.parse(localStorage.getItem("bday_cached_list_v1") || "null");
         if (Array.isArray(cached)) {
           allBirthdays = cached;
-          renderUI();
-          renderWidgetPreview(buildWidgetRows());
         }
       } catch (e) {}
       const sortEl = document.getElementById("sortSelect");
       if (sortEl) sortEl.value = currentSort;
 
       renderUI();
-      renderWidgetPreview(buildWidgetRows());
+      await updateWidgetAndNotifications();
 
       try {
-        const { data: { session } } = await db.auth.getSession();
-        if (!session) await db.auth.signInAnonymously();
-        await pullSettingsFromCloud();
-        await loadBirthdays();
-        await deduplicateBirthdays();
-        if (typeof window.refreshAppleLinkUI === "function") {
-          await window.refreshAppleLinkUI();
+        if (db?.auth && navigator.onLine !== false) {
+          const { data: { session } } = await withShortTimeout(db.auth.getSession(), 3500);
+          if (!session) await withShortTimeout(db.auth.signInAnonymously(), 3500);
+          await pullSettingsFromCloud();
+          await loadBirthdays();
+          await deduplicateBirthdays();
+          if (typeof window.refreshAppleLinkUI === "function") {
+            await window.refreshAppleLinkUI();
+          }
         }
       } catch (e) {
-        console.error("Init sync error:", e);
+        console.warn("Init offline or timeout, using local cache:", e);
       }
       if (window.Capacitor?.Plugins?.App?.getLaunchUrl) {
         try {
@@ -1754,13 +1748,14 @@
     }
 
     async function ensureUser() {
-      let { data: { user } } = await db.auth.getUser();
+      if (!db?.auth) throw new Error(t("errOfflineAction"));
+      let { data: { user } } = await withShortTimeout(db.auth.getUser(), 3000);
       if (!user) {
-        const { data, error } = await db.auth.signInAnonymously();
+        const { data, error } = await withShortTimeout(db.auth.signInAnonymously(), 3000);
         if (error) throw new Error(error.message);
         user = data?.user || null;
       }
-      if (!user) throw new Error("Session utilisateur indisponible (vérifiez votre connexion Internet).");
+      if (!user) throw new Error(t("errOfflineAction"));
       return user;
     }
 
@@ -1788,31 +1783,47 @@
     function queueOfflineOp(op) {
       try {
         const q = JSON.parse(localStorage.getItem("bday_pending_sync_v1") || "[]");
+        if (op.type === "upsert" && op.id) {
+          const existingIdx = q.findIndex(item => item.type === "upsert" && String(item.id) === String(op.id));
+          if (existingIdx !== -1) {
+            q[existingIdx].payload = op.payload;
+            localStorage.setItem("bday_pending_sync_v1", JSON.stringify(q));
+            return;
+          }
+        }
         q.push(op);
         localStorage.setItem("bday_pending_sync_v1", JSON.stringify(q));
       } catch (e) {}
     }
 
     async function flushOfflineQueue() {
-      if (!navigator.onLine) return;
+      if (!navigator.onLine || !db) return;
       let q = [];
       try {
         q = JSON.parse(localStorage.getItem("bday_pending_sync_v1") || "[]");
       } catch (e) {}
       if (!q.length) return;
 
+      let userId = null;
+      try {
+        const { data: { user } } = await withShortTimeout(db.auth.getUser(), 2500);
+        userId = user?.id || null;
+      } catch (e) {}
+
       const remaining = [];
       for (const op of q) {
         try {
           if (op.type === "delete_ids" && Array.isArray(op.ids) && op.ids.length) {
-            const { error } = await db.from("birthdays").delete().in("id", op.ids);
+            const { error } = await withShortTimeout(db.from("birthdays").delete().in("id", op.ids), 3000);
             if (error) throw error;
           } else if (op.type === "upsert" && op.payload) {
+            const rowPayload = { ...op.payload };
+            if (userId && !rowPayload.user_id) rowPayload.user_id = userId;
             if (op.id && !String(op.id).startsWith("local_")) {
-              const { error } = await db.from("birthdays").update(op.payload).eq("id", op.id);
+              const { error } = await withShortTimeout(db.from("birthdays").update(rowPayload).eq("id", op.id), 3000);
               if (error) throw error;
             } else {
-              const { error } = await db.from("birthdays").insert(op.payload);
+              const { error } = await withShortTimeout(db.from("birthdays").insert(rowPayload), 3000);
               if (error) throw error;
             }
           }
@@ -1824,19 +1835,32 @@
     }
 
     window.addEventListener("online", async () => {
+      await pushSettingsToCloud();
       await flushOfflineQueue();
       await loadBirthdays();
     });
 
     async function loadBirthdays() {
+      if (!db || navigator.onLine === false) {
+        renderUI();
+        await updateWidgetAndNotifications();
+        return;
+      }
       await flushOfflineQueue();
-      const { data, error } = await db
-        .from("birthdays")
-        .select("*")
-        .order("birth_month", { ascending: true })
-        .order("birth_day", { ascending: true });
+      try {
+        const { data, error } = await withShortTimeout(
+          db.from("birthdays")
+            .select("*")
+            .order("birth_month", { ascending: true })
+            .order("birth_day", { ascending: true }),
+          3500
+        );
 
-      if (error) {
+        if (error) throw error;
+
+        allBirthdays = data || [];
+        try { localStorage.setItem("bday_cached_list_v1", JSON.stringify(allBirthdays)); } catch (e) {}
+      } catch (error) {
         console.warn("Offline or fetch error in loadBirthdays, keeping local cache:", error.message);
         if (!allBirthdays.length) {
           try {
@@ -1844,22 +1868,15 @@
             if (Array.isArray(cached) && cached.length) allBirthdays = cached;
           } catch (e) {}
         }
-        renderUI();
-        await updateWidgetAndNotifications();
-        return;
       }
-
-      allBirthdays = data || [];
-      try { localStorage.setItem("bday_cached_list_v1", JSON.stringify(allBirthdays)); } catch (e) {}
       renderUI();
       await updateWidgetAndNotifications();
     }
 
     async function deduplicateBirthdays() {
-      if (!allBirthdays || allBirthdays.length < 2) return;
+      if (!db || navigator.onLine === false || !allBirthdays || allBirthdays.length < 2) return;
       const seen = {};
       const idsToDelete = [];
-      // Sort so we keep the oldest entry (lowest id) for each duplicate
       const sorted = [...allBirthdays].sort((a, b) => {
         if (a.id < b.id) return -1;
         if (a.id > b.id) return 1;
@@ -1894,7 +1911,7 @@
       const year = yearRaw ? parseInt(yearRaw, 10) : null;
       const groupName = document.getElementById("groupName").value.trim() || t("generalGroup");
 
-      if (!firstName || !day || !month) return alert(t("alertFillRequired"));
+      if (!firstName || !day || !month) return alert(t("errRequiredFields"));
 
       const payload = {
         first_name: firstName,
@@ -1921,8 +1938,7 @@
         checkContextualOnboardingPrompts();
       };
 
-      // Mode avion / hors-ligne détecté : enregistrement local immédiat sans attendre le réseau
-      if (typeof navigator !== "undefined" && navigator.onLine === false) {
+      if (!db || (typeof navigator !== "undefined" && navigator.onLine === false)) {
         await applyLocalSave();
         return;
       }
@@ -1953,7 +1969,7 @@
     }
 
     async function deleteBirthday(id) {
-      if (!confirm(t("confirmDeleteOne"))) return;
+      if (!confirm(t("confirmDelete"))) return;
       allBirthdays = allBirthdays.filter(b => String(b.id) !== String(id));
       selectedIds.delete(String(id));
       try { localStorage.setItem("bday_cached_list_v1", JSON.stringify(allBirthdays)); } catch (e) {}
@@ -1961,8 +1977,12 @@
       await updateWidgetAndNotifications();
 
       if (String(id).startsWith("local_")) return;
+      if (!db || navigator.onLine === false) {
+        queueOfflineOp({ type: "delete_ids", ids: [id] });
+        return;
+      }
       try {
-        const { error } = await db.from("birthdays").delete().eq("id", id);
+        const { error } = await withShortTimeout(db.from("birthdays").delete().eq("id", id), 2500);
         if (error) throw error;
         await loadBirthdays();
       } catch (err) {
@@ -1978,11 +1998,34 @@
       if (selectedIds.size === 0) return;
       const ok = await asyncConfirm(t("confirmDeleteSelected", selectedIds.size));
       if (!ok) return;
+
       const ids = Array.from(selectedIds);
-      await db.from("birthdays").delete().in("id", ids);
+      const idSet = new Set(ids.map(String));
+      allBirthdays = allBirthdays.filter(b => !idSet.has(String(b.id)));
       selectedIds.clear();
+      try { localStorage.setItem("bday_cached_list_v1", JSON.stringify(allBirthdays)); } catch (e) {}
       updateSelectionBar();
-      await loadBirthdays();
+      renderUI();
+      await updateWidgetAndNotifications();
+
+      const remoteIds = ids.filter(id => !String(id).startsWith("local_"));
+      if (!remoteIds.length) return;
+
+      if (!db || navigator.onLine === false) {
+        queueOfflineOp({ type: "delete_ids", ids: remoteIds });
+        return;
+      }
+      try {
+        const { error } = await withShortTimeout(db.from("birthdays").delete().in("id", remoteIds), 2500);
+        if (error) throw error;
+        await loadBirthdays();
+      } catch (err) {
+        if (isNetworkOfflineError(err)) {
+          queueOfflineOp({ type: "delete_ids", ids: remoteIds });
+        } else {
+          alert(err.message);
+        }
+      }
     }
 
     function toggleSelect(id) {
@@ -2159,7 +2202,6 @@
       });
     }
 
-    
     function syncWidgetControlsUI() {
       const theme = document.getElementById("widgetTheme")?.value || "yellow";
       const rows = document.getElementById("widgetRowCount")?.value || "4";
@@ -2198,7 +2240,6 @@
       if (window.__incomingImportPending) return;
       const count = Array.isArray(allBirthdays) ? allBirthdays.length : 0;
 
-      // 1. Tutoriel widget : uniquement quand l utilisateur a déjà ajouté au moins 2 anniversaires
       const isRestoredApple = localStorage.getItem("bday_apple_linked") === "true";
       if (((isRestoredApple && count >= 1) || count >= 2) && !localStorage.getItem("birthdays_widget_tutorial_seen_v1")) {
         setTimeout(() => {
@@ -2209,7 +2250,6 @@
         return;
       }
 
-      // 2. Sauvegarde Apple : proposée une fois 3 anniversaires atteints (et tutoriel déjà vu)
       if (
         count >= 3 &&
         localStorage.getItem("birthdays_widget_tutorial_seen_v1") &&
@@ -2234,6 +2274,7 @@
       localStorage.setItem("widgetRowCount", document.getElementById("widgetRowCount").value);
       localStorage.setItem("widgetFirstRow", document.getElementById("widgetFirstRow").value);
       localStorage.setItem("widgetTheme", document.getElementById("widgetTheme").value);
+      localStorage.setItem("bday_settings_dirty", "1");
       updateWidgetAndNotifications();
       pushSettingsToCloud();
     }
@@ -2291,7 +2332,7 @@
 
       const filteredUpcoming = upcoming.filter(item => !mostRecentPast || item !== mostRecentPast || firstRowMode !== "past");
       const nextDiffDays = filteredUpcoming.length > 0 ? filteredUpcoming[0].diffDays : null;
-      filteredUpcoming.slice(0, upcomingLimit).forEach((item, idx) => {
+      filteredUpcoming.slice(0, upcomingLimit).forEach((item) => {
         const isToday = item.diffDays === 0;
         const isNext = !isToday && item.diffDays === nextDiffDays;
         const rowType = isToday ? "today" : (isNext ? "next" : "future");
@@ -2471,6 +2512,7 @@
     function toggleNotifEnabled() {
       const enabled = document.getElementById("notifEnabled").checked;
       localStorage.setItem("notifEnabled", enabled ? "true" : "false");
+      localStorage.setItem("bday_settings_dirty", "1");
       syncNotifUIState();
       if (enabled) {
         window.__canAskNotifPermission = true;
@@ -2482,6 +2524,7 @@
     function saveNotifSettings() {
       localStorage.setItem("notifDay", document.getElementById("notifDay").value);
       localStorage.setItem("notifTime", document.getElementById("notifTime").value);
+      localStorage.setItem("bday_settings_dirty", "1");
       updateWidgetAndNotifications();
       pushSettingsToCloud();
     }
@@ -2515,7 +2558,6 @@
           return;
         }
 
-        // Partage natif d'un vrai objet File (.csv) supporté par WKWebView iOS 15+
         if (typeof File !== "undefined" && navigator.canShare) {
           const csvFile = new File([csvContent], fileName, { type: "text/csv;charset=utf-8" });
           if (navigator.canShare({ files: [csvFile] })) {
@@ -2538,7 +2580,6 @@
         if (e && e.message && /cancel|abort/i.test(e.message)) return;
       }
 
-      // Fallback navigateur web classique
       const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
@@ -2552,24 +2593,33 @@
 
     async function shareBatch(items) {
       if (!items.length) return alert(t("alertNothingShare"));
+      if (!db || navigator.onLine === false) return alert(t("errOfflineAction"));
+
       const cleanPayload = items.map(({ first_name, last_name, birth_day, birth_month, birth_year, group_name }) => ({
         first_name, last_name, birth_day, birth_month, birth_year, group_name
       }));
 
-      const { data, error } = await db.from("shared_batches").insert([{ payload: cleanPayload }]).select().single();
-      if (error) return alert(error.message);
+      try {
+        const { data, error } = await withShortTimeout(
+          db.from("shared_batches").insert([{ payload: cleanPayload }]).select().single(),
+          4000
+        );
+        if (error) return alert(error.message);
 
-      const shareUrl = `https://sebnoel.github.io/Birthdays/?import=${data.id}`;
-      if (window.Capacitor?.Plugins?.Share) {
-        await window.Capacitor.Plugins.Share.share({
-          title: t("shareTitle"),
-          text: t("shareText", cleanPayload.length),
-          url: shareUrl
-        });
-      } else {
-        prompt(t("promptCopyShare"), shareUrl);
+        const shareUrl = `https://sebnoel.github.io/Birthdays/?import=${data.id}`;
+        if (window.Capacitor?.Plugins?.Share) {
+          await window.Capacitor.Plugins.Share.share({
+            title: t("shareTitle"),
+            text: t("shareText", cleanPayload.length),
+            url: shareUrl
+          });
+        } else {
+          prompt(t("promptCopyShare"), shareUrl);
+        }
+        clearSelection();
+      } catch (err) {
+        alert(isNetworkOfflineError(err) ? t("errOfflineAction") : err.message);
       }
-      clearSelection();
     }
 
     function shareSelected() {
@@ -2622,7 +2672,7 @@
 
     let handledBatchIds = new Set();
     async function handleIncomingShareUrl(url) {
-      if (!url) return;
+      if (!url || !db || navigator.onLine === false) return;
       try {
         const parsed = new URL(url);
         const batchId = parsed.searchParams.get("import") || parsed.searchParams.get("data") || parsed.searchParams.get("id");
@@ -2630,7 +2680,10 @@
         handledBatchIds.add(batchId);
 
         window.__incomingImportPending = true;
-        const { data, error } = await db.from("shared_batches").select("payload").eq("id", batchId).single();
+        const { data, error } = await withShortTimeout(
+          db.from("shared_batches").select("payload").eq("id", batchId).single(),
+          4000
+        );
         if (error || !data) {
           window.__incomingImportPending = false;
           return;
@@ -2720,18 +2773,11 @@
         return alert(t("alertMissingCols"));
       }
 
-      const user = await ensureUser();
-      const { data: existingRows, error: fetchErr } = await db
-        .from("birthdays")
-        .select("first_name, last_name, birth_day, birth_month, birth_year");
-
-      if (fetchErr) return alert(fetchErr.message);
-
       const existingKeys = new Set(
-        (existingRows || []).map(r => makeDuplicateKey(r.first_name, r.last_name, r.birth_day, r.birth_month, r.birth_year))
+        allBirthdays.map(r => makeDuplicateKey(r.first_name, r.last_name, r.birth_day, r.birth_month, r.birth_year))
       );
 
-      const toInsert = [];
+      const parsedItems = [];
       let duplicatesSkipped = 0;
 
       for (let i = 1; i < rows.length; i++) {
@@ -2760,42 +2806,75 @@
         }
 
         existingKeys.add(key);
-        toInsert.push({ user_id: user.id, first_name, last_name, birth_day, birth_month, birth_year, group_name });
+        parsedItems.push({ first_name, last_name, birth_day, birth_month, birth_year, group_name });
       }
 
-      if (!toInsert.length && duplicatesSkipped > 0) return alert(t("alertOnlyDuplicates", duplicatesSkipped));
-      if (!toInsert.length) return alert(t("alertNoValidRows"));
+      if (!parsedItems.length && duplicatesSkipped > 0) return alert(t("alertOnlyDuplicates", duplicatesSkipped));
+      if (!parsedItems.length) return alert(t("alertNoValidRows"));
 
-      const { error } = await db.from("birthdays").insert(toInsert);
-      if (error) return alert(error.message);
-
-      document.getElementById("sheetUrl").value = "";
-      window.__canAskNotifPermission = true;
-      await loadBirthdays();
-      await deduplicateBirthdays();
-      switchTab("home");
-      checkContextualOnboardingPrompts();
-      if (typeof updateWidgetAndNotifications === "function") {
+      const applyLocalImport = async () => {
+        parsedItems.forEach((item, idx) => {
+          const tempId = "local_" + (Date.now() + idx);
+          allBirthdays.push({ id: tempId, ...item });
+          queueOfflineOp({ type: "upsert", id: tempId, payload: item });
+        });
+        try { localStorage.setItem("bday_cached_list_v1", JSON.stringify(allBirthdays)); } catch (e) {}
+        document.getElementById("sheetUrl").value = "";
+        window.__canAskNotifPermission = true;
+        renderUI();
+        switchTab("home");
+        checkContextualOnboardingPrompts();
         await updateWidgetAndNotifications();
+        alert(duplicatesSkipped > 0 ? t("alertImportedDupes", parsedItems.length, duplicatesSkipped) : t("alertImported", parsedItems.length));
+      };
+
+      if (!db || navigator.onLine === false) {
+        await applyLocalImport();
+        return;
       }
-      alert(duplicatesSkipped > 0 ? t("alertImportedDupes", toInsert.length, duplicatesSkipped) : t("alertImported", toInsert.length));
-  // [PostImportWidgetSync]
-  setTimeout(() => {
-    if (typeof updateWidgetAndNotifications === "function") {
-      updateWidgetAndNotifications();
+
+      try {
+        const user = await ensureUser();
+        const toInsert = parsedItems.map(item => ({ user_id: user.id, ...item }));
+        const { error } = await withShortTimeout(db.from("birthdays").insert(toInsert), 4000);
+        if (error) throw error;
+
+        document.getElementById("sheetUrl").value = "";
+        window.__canAskNotifPermission = true;
+        await loadBirthdays();
+        await deduplicateBirthdays();
+        switchTab("home");
+        checkContextualOnboardingPrompts();
+        await updateWidgetAndNotifications();
+        alert(duplicatesSkipped > 0 ? t("alertImportedDupes", toInsert.length, duplicatesSkipped) : t("alertImported", toInsert.length));
+      } catch (err) {
+        if (isNetworkOfflineError(err)) {
+          await applyLocalImport();
+        } else {
+          alert(err.message);
+        }
+      }
     }
-  }, 600);
+
+    function parseCsvFallback(text) {
+      if (text.charCodeAt(0) === 0xFEFF) text = text.slice(1);
+      const lines = text.split(/\r?\n/).filter(l => l.trim().length > 0);
+      if (!lines.length) return [];
+      const sep = (lines[0].split(";").length > lines[0].split(",").length) ? ";" : ",";
+      return lines.map(line => line.split(sep).map(c => c.replace(/^"|"$/g, "").trim()));
     }
 
     function parseSheetBuffer(buffer, isCsvText) {
       if (isCsvText) {
         var text = new TextDecoder("utf-8").decode(buffer);
+        if (typeof XLSX === "undefined") return parseCsvFallback(text);
         if (text.charCodeAt(0) === 0xFEFF) text = text.slice(1);
         var firstLine = text.split("\n")[0] || "";
         var sep = (firstLine.split(";").length > firstLine.split(",").length) ? ";" : ",";
         var wb = XLSX.read(text, { type: "string", FS: sep, raw: true });
         return XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { header: 1, defval: "" });
       }
+      if (typeof XLSX === "undefined") throw new Error(t("errOfflineAction"));
       var workbook = XLSX.read(buffer, { type: "array", cellDates: true });
       return XLSX.utils.sheet_to_json(workbook.Sheets[workbook.SheetNames[0]], { header: 1, defval: "" });
     }
@@ -2821,6 +2900,7 @@
     async function importFromUrl() {
       const rawUrl = document.getElementById("sheetUrl").value.trim();
       if (!rawUrl) return alert(t("alertPasteUrl"));
+      if (navigator.onLine === false) return alert(t("errOfflineAction"));
       try {
         const downloadUrl = buildDownloadUrl(rawUrl);
         let buffer;
@@ -2874,7 +2954,6 @@
 
       document.addEventListener("touchstart", (e) => {
         if (e.touches.length !== 1) return;
-        // Ignorer si la modale est ouverte ou si l'utilisateur fait défiler la barre horizontale des groupes
         const modalOpen = document.getElementById("addModal")?.style.display === "flex";
         const insideGroupTabs = e.target.closest("#groupTabs");
         ignoreSwipe = Boolean(modalOpen || insideGroupTabs);
@@ -2908,15 +2987,12 @@
     init();
   </script>
 
-
-
-
 <div id="appleLinkModal" style="display:none; position:fixed; top:0; left:0; width:100vw; height:100vh; background:rgba(0,0,0,0.55); z-index:2147483647; align-items:center; justify-content:center; padding:20px; box-sizing:border-box;">
   <div style="background:#FFF; border-radius:20px; max-width:340px; width:100%; padding:24px; text-align:center; box-shadow:0 12px 32px rgba(0,0,0,0.25); font-family:-apple-system,BlinkMacSystemFont,sans-serif;">
     <div style="width:56px; height:56px; border-radius:14px; background:#FFCC00; display:flex; align-items:center; justify-content:center; font-size:28px; margin:0 auto 14px;">🎂</div>
     <h3 id="appleModalTitle" style="margin:0 0 8px; font-size:19px; font-weight:700; color:#1C1C1E;">Sauvegardez vos anniversaires</h3>
     <p style="margin:0 0 18px; font-size:14px; color:#6E6E73; line-height:1.45;">
-      Liez votre identifiant Apple en un geste pour retrouver automatiquement tous vos contacts si vous changez d’iPhone.
+      Liez votre identifiant Apple pour sauvegarder vos anniversaires dans le cloud et les restaurer sur un nouvel iPhone.
     </p>
     <button onclick="linkAccountWithApple()" style="width:100%; background:#000; color:#FFF; border:none; border-radius:12px; padding:13px 16px; font-size:15px; font-weight:600; display:flex; align-items:center; justify-content:center; gap:8px;">
       <span></span> <span>Continuer avec Apple</span>
@@ -2942,6 +3018,10 @@
   };
 
   window.linkAccountWithApple = async function() {
+    if (!db?.auth || navigator.onLine === false) {
+      alert(t("errOfflineAction"));
+      return;
+    }
     try {
       var AppleSignIn = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.SignInWithApple;
       if (!AppleSignIn) {
@@ -2999,7 +3079,7 @@
       }
 
       var existingSettings = authRes.data && authRes.data.user && authRes.data.user.user_metadata && authRes.data.user.user_metadata.settings;
-      if (existingSettings && typeof pullSettingsFromCloud === "function") {
+      if (existingSettings && localStorage.getItem("bday_settings_dirty") !== "1" && typeof pullSettingsFromCloud === "function") {
         await pullSettingsFromCloud();
       } else if (typeof pushSettingsToCloud === "function") {
         await pushSettingsToCloud();
@@ -3008,7 +3088,6 @@
       await deduplicateBirthdays();
       if (window.refreshAppleLinkUI) await window.refreshAppleLinkUI();
       if (typeof checkContextualOnboardingPrompts === "function") checkContextualOnboardingPrompts();
-      /* Confirmation native iOS suffisante */
     } catch (e) {
       if (e && e.message && !/cancel|1001/i.test(e.message)) {
         alert(t("alertAppleError", e.message));
@@ -3024,8 +3103,8 @@
 
     var isLinked = localStorage.getItem("bday_apple_linked") === "true";
     try {
-      if (typeof db !== "undefined" && db.auth) {
-        var res = await db.auth.getSession();
+      if (db?.auth && navigator.onLine !== false) {
+        var res = await withShortTimeout(db.auth.getSession(), 2500);
         var user = res.data && res.data.session && res.data.session.user;
         if (user && user.is_anonymous === false) {
           isLinked = true;
@@ -3041,98 +3120,17 @@
     }
   };
 
-  
-  
-  
-  
-  
-  window.deleteAccountAndData = async function() {
-    var msg = (typeof t === "function" && t("confirmDeleteAccount")) || "Are you sure you want to permanently delete your account and all saved birthdays?";
-    if (!window.confirm(msg)) return;
-
-    var btn = document.getElementById("btnDeleteAccount");
-    if (btn) {
-      btn.disabled = true;
-      btn.style.opacity = "0.5";
-    }
-
-    try {
-      if (typeof db !== "undefined" && db.auth) {
-        var sessionRes = await db.auth.getSession();
-        var user = sessionRes.data && sessionRes.data.session && sessionRes.data.session.user;
-
-        if (user) {
-          await db.from("birthdays").delete().eq("user_id", user.id);
-          try { await db.rpc("delete_user"); } catch (e) {}
-          try { await db.auth.signOut(); } catch (e) {}
-        }
-      }
-
-      localStorage.removeItem("bday_apple_linked");
-      localStorage.removeItem("bday_dont_remind_apple");
-      localStorage.removeItem("bday_reminded_7d");
-      localStorage.removeItem("bday_first_launch_at");
-      allBirthdays = [];
-      selectedIds.clear();
-
-      var rowCount = parseInt(document.getElementById("widgetRowCount")?.value || "4", 10);
-      var firstRowMode = document.getElementById("widgetFirstRow")?.value || "past";
-      var theme = document.getElementById("widgetTheme")?.value || "yellow";
-
-      if (getWidgetBridge()) {
-        try {
-          const emptyWidgetJson = JSON.stringify({
-              rows: [],
-              birthdays: [],
-              rowCount: rowCount,
-              firstRowMode: firstRowMode,
-              theme: theme,
-              updatedAt: new Date().toTimeString().slice(0, 8)
-            });
-        if (window.webkit?.messageHandlers?.widgetSync) {
-          window.webkit.messageHandlers.widgetSync.postMessage({ payload: emptyWidgetJson, allowEmpty: true });
-        }
-        try { await getWidgetBridge().saveWidgetData({ json: emptyWidgetJson }); } catch (e) {}
-        } catch (e) {}
-      }
-
-      if (typeof db !== "undefined" && db.auth) {
-        try { await db.auth.signInAnonymously(); } catch (e) {}
-      }
-
-      if (window.refreshAppleLinkUI) await window.refreshAppleLinkUI();
-      if (typeof renderUI === "function") renderUI();
-      if (typeof updateWidgetAndNotifications === "function") await updateWidgetAndNotifications();
-
-      var doneMsg = (typeof t === "function" && t("alertAccountDeleted")) || "Your account and all your data have been deleted.";
-      alert(doneMsg);
-      if (typeof switchTab === "function") switchTab("home");
-    } catch (e) {
-      alert(e && e.message ? e.message : "Error deleting account");
-    } finally {
-      if (btn) {
-        btn.disabled = false;
-        btn.style.opacity = "1";
-      }
-    }
-  };
-
   setTimeout(window.refreshAppleLinkUI, 600);
-
 </script>
-
-  
 
 <div id="widgetTutorialModal" style="display:none; position:fixed; inset:0; background:rgba(0,0,0,0.65); backdrop-filter:blur(6px); -webkit-backdrop-filter:blur(6px); z-index:99999; align-items:center; justify-content:center; padding:20px;">
   <div style="background:#ffffff; border-radius:22px; max-width:360px; width:100%; padding:20px; box-shadow:0 20px 40px rgba(0,0,0,0.28); text-align:center;">
-    
     <h2 id="tutModalTitle" style="margin:0 0 8px; font-size:20px; font-weight:700; color:#1c1c1e;">Ajoutez le widget en 5 secondes</h2>
     <p id="tutModalDesc" style="margin:0 0 14px; font-size:14px; line-height:1.45; color:#636366;">Maintenez le doigt sur l'icône Bon anniv' de votre écran d'accueil, puis touchez le widget du milieu pour le transformer instantanément.</p>
     <div style="background:#f2f2f7; border-radius:16px; overflow:hidden; margin-bottom:16px; position:relative; aspect-ratio:9/8; max-height:320px; width:100%; display:flex; align-items:center; justify-content:center;">
       <video id="widgetTutorialVideo" src="widget-tutorial.mp4" playsinline webkit-playsinline muted preload="auto" style="width:100%; height:100%; object-fit:cover; object-position:top center; display:block;" onerror="this.style.display='none'; document.getElementById('tutVideoFallback').style.display='flex';"></video>
-      
-        <div id="widgetTouchOverlay"><div class="touch-dot"></div><div id="widgetTouchLabel" class="touch-pill">Maintenir appuyé</div></div>
-        <div id="tutVideoFallback" style="display:none; flex-direction:column; align-items:center; justify-content:center; padding:20px; color:#636366; font-size:13px;">
+      <div id="widgetTouchOverlay"><div class="touch-dot"></div><div id="widgetTouchLabel" class="touch-pill">Maintenir appuyé</div></div>
+      <div id="tutVideoFallback" style="display:none; flex-direction:column; align-items:center; justify-content:center; padding:20px; color:#636366; font-size:13px;">
         <div style="font-size:32px; margin-bottom:6px;">📱✨🎂</div>
         <span id="tutFallbackText">Enregistrement vidéo (www/widget-tutorial.mp4) prêt à être ajouté.</span>
       </div>
@@ -3142,12 +3140,6 @@
     </div>
   </div>
 </div>
-
-
-
-  
-
-
 
 <script id="widgetTutorialScript">
   (function() {
@@ -3180,7 +3172,6 @@
 
       var fr = isFrench();
 
-      // Phase 1 (1.5s -> 3.5s) : Appui long sur l'icône Birthdays
       if (t >= 1.5 && t < 3.5) {
         overlay.style.top = "39%";
         overlay.style.left = "16.5%";
@@ -3188,7 +3179,6 @@
         overlay.classList.add("pressing");
         label.textContent = fr ? "Maintenir appuyé" : "Touch and hold";
       }
-      // Phase 2 (4.0s -> 5.5s) : Tap sur le widget du milieu
       else if (t >= 4.0 && t < 5.5) {
         overlay.style.top = "54.5%";
         overlay.style.left = "35.6%";
@@ -3200,7 +3190,6 @@
           overlay.classList.remove("pressing");
         }
       }
-      // Phase 3 (5.5s -> fin) : Widget affiché, on masque le disque
       else {
         hideOverlay();
       }
@@ -3216,7 +3205,6 @@
     }
 
     function showPlayOverlay(video) {
-      // Remove existing play overlay if any
       var existing = document.getElementById("tutPlayOverlay");
       if (existing) existing.remove();
 
@@ -3247,7 +3235,6 @@
       video.pause();
       try { video.currentTime = 0.05; } catch (e) {}
 
-      // Affiche la 1re image (écran iPhone) immédiatement sans démarrer l'animation
       var p = video.play();
       if (p && typeof p.then === "function") {
         p.then(function() {
@@ -3255,10 +3242,8 @@
             video.pause();
             try { video.currentTime = 0.05; } catch (e) {}
           }
-          // Autoplay worked — schedule the real playback
           schedulePlayback(video);
         }).catch(function() {
-          // Autoplay blocked (iPad) — show a tap-to-play overlay
           video.pause();
           try { video.currentTime = 0.05; } catch (e) {}
           showPlayOverlay(video);
@@ -3282,7 +3267,6 @@
 
         renderOverlayForTime(video.currentTime);
 
-        // Détecte la fin de la vidéo (ou ended) et relance le cycle avec 2s statiques
         if (video.ended || (video.duration && video.currentTime >= video.duration - 0.15)) {
           startStaticHoldCycle();
         }
@@ -3314,8 +3298,6 @@
       if (modal) modal.style.display = "none";
       try { localStorage.setItem("birthdays_widget_tutorial_seen_v1", "1"); } catch (e) {}
     };
-
-    /* Tutoriel déclenché contextuellement après 2 anniversaires */
   })();
 </script>
 
@@ -3332,6 +3314,10 @@
 
 <script id="deleteAccountScript">
   window.openDeleteAccountModal = function() {
+    if (navigator.onLine === false) {
+      alert(t("errOfflineAction"));
+      return;
+    }
     var isFr = (typeof APP_LANG !== "undefined" ? APP_LANG : (navigator.language || "en")).toLowerCase().startsWith("fr");
     var titleEl = document.getElementById("delModalTitle");
     var descEl = document.getElementById("delModalDesc");
@@ -3359,7 +3345,7 @@
     }
 
     try {
-      if (typeof db !== "undefined" && db.auth) {
+      if (db?.auth) {
         var sessionRes = await db.auth.getSession();
         var user = sessionRes.data && sessionRes.data.session && sessionRes.data.session.user;
         if (user) {
@@ -3373,6 +3359,9 @@
       localStorage.removeItem("bday_dont_remind_apple");
       localStorage.removeItem("bday_reminded_7d");
       localStorage.removeItem("bday_first_launch_at");
+      localStorage.removeItem("bday_cached_list_v1");
+      localStorage.removeItem("bday_pending_sync_v1");
+      localStorage.removeItem("bday_settings_dirty");
       allBirthdays = [];
       selectedIds.clear();
 
@@ -3395,7 +3384,7 @@
         try { await getWidgetBridge().saveWidgetData({ json: emptyWidgetJson }); } catch (e) {}
       }
 
-      if (typeof db !== "undefined" && db.auth) {
+      if (db?.auth && navigator.onLine !== false) {
         try { await db.auth.signInAnonymously(); } catch (e) {}
       }
 
