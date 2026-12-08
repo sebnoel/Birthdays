@@ -74,7 +74,7 @@
       color: var(--widget-text, #1c1c1e);
       height: 152px;
       border-radius: 22px;
-      padding: 7px 14px;
+      padding: 8px 14px;
       margin-bottom: 12px;
       display: flex;
       flex-direction: column;
@@ -87,6 +87,13 @@
       --widget-today-text: #713f12;
       --widget-today-border: #eab308;
       transition: background 0.2s ease, color 0.2s ease;
+    }
+    .widget-preview[data-rows="3"] {
+      padding: 10px 14px;
+      justify-content: space-evenly;
+    }
+    .widget-preview[data-rows="5"] {
+      padding: 5px 14px;
     }
     .widget-preview[data-theme="yellow"] {
       --widget-bg: #fef9c3;
@@ -159,6 +166,17 @@
       line-height: 1.2;
       border-radius: 7px;
     }
+    .widget-preview[data-rows="3"] .w-row {
+      padding: 4px 6px;
+      font-size: 15.5px;
+    }
+    .widget-preview[data-rows="3"] .w-past {
+      font-size: 14.5px;
+    }
+    .widget-preview[data-rows="5"] .w-row {
+      padding: 1px 4px;
+      font-size: 13.5px;
+    }
     .w-sep {
       height: 1px;
       flex-shrink: 0;
@@ -176,6 +194,12 @@
       margin: 0;
       padding: 7px 10px;
       box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04);
+    }
+    .widget-preview[data-rows="3"] .w-today {
+      padding: 9px 12px;
+    }
+    .widget-preview[data-rows="5"] .w-today {
+      padding: 4px 9px;
     }
 
     input, select, button {
@@ -1680,7 +1704,7 @@
           localStorage.setItem("notifTime", s.notifTime);
           document.getElementById("notifTime").value = s.notifTime;
         }
-        if (s.widgetRowCount && String(s.widgetRowCount) !== "3") {
+        if (s.widgetRowCount && ["3", "4", "5"].includes(String(s.widgetRowCount))) {
           localStorage.setItem("widgetRowCount", String(s.widgetRowCount));
           document.getElementById("widgetRowCount").value = String(s.widgetRowCount);
         }
@@ -1706,7 +1730,7 @@
       const savedDay = localStorage.getItem("notifDay");
       if (savedDay !== null) document.getElementById("notifDay").value = savedDay;
       const savedRowCount = localStorage.getItem("widgetRowCount");
-      if (savedRowCount && savedRowCount !== "3") document.getElementById("widgetRowCount").value = savedRowCount;
+      if (savedRowCount && ["3", "4", "5"].includes(savedRowCount)) document.getElementById("widgetRowCount").value = savedRowCount;
       const savedFirstRow = localStorage.getItem("widgetFirstRow");
       if (savedFirstRow) document.getElementById("widgetFirstRow").value = savedFirstRow;
       const savedTheme = localStorage.getItem("widgetTheme") || "yellow";
@@ -2349,12 +2373,14 @@
 
     function renderWidgetPreview(rows) {
       const theme = document.getElementById("widgetTheme")?.value || localStorage.getItem("widgetTheme") || "yellow";
+      const rowCount = document.getElementById("widgetRowCount")?.value || localStorage.getItem("widgetRowCount") || "4";
       const mainEl = document.getElementById("widgetPreview");
       const settingsEl = document.getElementById("settingsWidgetPreview");
 
       const renderInto = (el, dataRows, isSettings) => {
         if (!el) return;
         el.dataset.theme = theme;
+        el.dataset.rows = String(rowCount);
         if (!dataRows || !dataRows.length) {
           if (!isSettings) {
             el.innerHTML = `<div style="text-align:center;color:var(--widget-past);font-size:14px;padding:6px 0;">${t("emptyWidgetHint")}</div>`;
@@ -2365,7 +2391,7 @@
             { type: "today", name: "Lucas", date: t("todayBang"), age: t("ageUnit", 25) },
             { type: "next", name: "Emma", date: t("tomorrowBang"), age: t("ageUnit", 31) },
             { type: "future", name: "Hugo", date: APP_LANG === "fr" ? "24 décembre" : "December 24", age: t("ageUnit", 19) }
-          ];
+          ].slice(0, parseInt(rowCount, 10) || 4);
         }
         const maxLen = Math.max(...dataRows.map(r => (r.name || "").length), 5);
         const colWidth = Math.min(Math.max(maxLen + 1, 6), 15);
@@ -2379,9 +2405,8 @@
               <span style="text-align:right;white-space:nowrap;">${r.age}</span>
             </div>
           `;
-          const nextRow = dataRows[i + 1];
-          const showSep = nextRow && r.type !== "today" && nextRow.type !== "today";
-          return rowHtml + (showSep ? `<div class="w-sep"></div>` : "");
+          const hasNext = i < dataRows.length - 1;
+          return rowHtml + (hasNext ? `<div class="w-sep"></div>` : "");
         }).join("");
       };
 
