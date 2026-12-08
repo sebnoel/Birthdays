@@ -1765,9 +1765,24 @@
     }
 
     function isNetworkOfflineError(err) {
-      if (!navigator.onLine) return true;
-      const msg = String(err?.message || err || "").toLowerCase();
-      return msg.includes("load failed") || msg.includes("failed to fetch") || msg.includes("network") || msg.includes("offline");
+      if (typeof navigator !== "undefined" && navigator.onLine === false) return true;
+      const msg = String(err?.message || err?.error_description || err || "").toLowerCase();
+      return (
+        msg.includes("load failed") ||
+        msg.includes("failed to fetch") ||
+        msg.includes("network") ||
+        msg.includes("offline") ||
+        msg.includes("timeout") ||
+        msg.includes("abort") ||
+        msg.includes("internet")
+      );
+    }
+
+    function withShortTimeout(promise, ms = 2500) {
+      return Promise.race([
+        promise,
+        new Promise((_, reject) => setTimeout(() => reject(new Error("network timeout")), ms))
+      ]);
     }
 
     function queueOfflineOp(op) {
@@ -1870,37 +1885,71 @@
     }
 
     async function saveBirthday() {
-      const editId = document.getElementById("editId").value;
-      const first_name = document.getElementById("firstName").value.trim();
-      const last_name = document.getElementById("lastName").value.trim();
-      const birth_day = parseInt(document.getElementById("birthDay").value, 10);
-      const birth_month = parseInt(document.getElementById("birthMonth").value, 10);
-      const yearVal = document.getElementById("birthYear").value;
-      const birth_year = yearVal ? parseInt(yearVal, 10) : null;
-      const group_name = document.getElementById("groupName").value.trim() || t("generalGroup");
+      const id = document.getElementById("editId").value;
+      const firstName = document.getElementById("firstName").value.trim();
+      const lastName = document.getElementById("lastName").value.trim();
+      const day = parseInt(document.getElementById("birthDay").value, 10);
+      const month = parseInt(document.getElementById("birthMonth").value, 10);
+      const yearRaw = document.getElementById("birthYear").value;
+      const year = yearRaw ? parseInt(yearRaw, 10) : null;
+      const groupName = document.getElementById("groupName").value.trim() || t("generalGroup");
 
-      if (!first_name || !birth_day || !birth_month) {
-        return alert(t("errRequiredFields"));
+      if (!firstName || !day || !month) return alert(t("alertFillRequired"));
+
+      const payload = {
+        first_name: firstName,
+        last_name: lastName || null,
+        birth_day: day,
+        birth_month: month,
+        birth_year: year,
+        group_name: groupName
+      };
+
+      const applyLocalSave = async () => {
+        const tempId = id || ("local_" + Date.now());
+        if (id) {
+          allBirthdays = allBirthdays.map(b => String(b.id) === String(id) ? { ...b, ...payload } : b);
+        } else {
+          allBirthdays.push({ id: tempId, ...payload });
+        }
+        try { localStorage.setItem("bday_cached_list_v1", JSON.stringify(allBirthdays)); } catch (e) {}
+        queueOfflineOp({ type: "upsert", id: tempId, payload });
+        closeAddModal();
+        window.__canAskNotifPermission = true;
+        renderUI();
+        await updateWidgetAndNotifications();
+        checkContextualOnboardingPrompts();
+      };
+
+      // Mode avion / hors-ligne détecté : enregistrement local immédiat sans attendre le réseau
+      if (typeof navigator !== "undefined" && navigator.onLine === false) {
+        await applyLocalSave();
+        return;
       }
 
-      if (editId) {
-        const { error } = await db
-          .from("birthdays")
-          .update({ first_name, last_name, birth_day, birth_month, birth_year, group_name })
-          .eq("id", editId);
-        if (error) return alert(error.message);
-      } else {
-        const user = await ensureUser();
-        const { error } = await db.from("birthdays").insert([{
-          user_id: user.id, first_name, last_name, birth_day, birth_month, birth_year, group_name
-        }]);
-        if (error) return alert(error.message);
-      }
+      try {
+        const { data: { user } } = await withShortTimeout(db.auth.getUser(), 2500);
+        if (user?.id) payload.user_id = user.id;
 
-      closeAddModal();
-      window.__canAskNotifPermission = true;
-      await loadBirthdays();
-      checkContextualOnboardingPrompts();
+        if (id && !String(id).startsWith("local_")) {
+          const { error } = await withShortTimeout(db.from("birthdays").update(payload).eq("id", id), 2500);
+          if (error) throw error;
+        } else {
+          const { error } = await withShortTimeout(db.from("birthdays").insert(payload), 2500);
+          if (error) throw error;
+        }
+
+        closeAddModal();
+        window.__canAskNotifPermission = true;
+        await loadBirthdays();
+        checkContextualOnboardingPrompts();
+      } catch (err) {
+        if (isNetworkOfflineError(err)) {
+          await applyLocalSave();
+        } else {
+          alert(err.message);
+        }
+      }
     }
 
     async function deleteBirthday(id) {
